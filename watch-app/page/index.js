@@ -4,8 +4,6 @@ import {
   deleteWidget,
   widget,
   prop,
-  align,
-  text_style,
   setStatusBarVisible
 } from '@zos/ui'
 import {
@@ -18,13 +16,8 @@ import { setPageBrightTime } from '@zos/display'
 import { LocalStorage } from '@zos/storage'
 import {
   COLORS,
-  TITLE_STYLE,
-  STATUS_BADGE_STYLE,
-  SHUTTER_BUTTON_STYLE,
-  CANCEL_HINT_STYLE,
   PRESET_VALUES,
-  getPresetButtonStyle,
-  FOOTER_BUTTON_STYLE
+  buildLayoutStyles
 } from './index.style'
 
 const STORAGE_KEY_DELAY = 'clickcam_delay_sec'
@@ -55,7 +48,9 @@ Page(
       this.resetTimer = null
       this.mainWidgets = []
       this.helpWidgets = []
+      this.layout = buildLayoutStyles()
 
+      this.state.footerText = this.layout.isRound ? 'QR / Manual' : 'QR Code e Manual'
       const savedDelay = this.localStorage.getItem(STORAGE_KEY_DELAY, 0)
       this.state.delay = sanitizeDelay(savedDelay)
 
@@ -69,18 +64,13 @@ Page(
         setStatusBarVisible(false)
       } catch (_err) {}
 
-      createWidget(widget.FILL_RECT, {
-        x: 0,
-        y: 0,
-        w: 390,
-        h: 450,
-        color: COLORS.bg
-      })
+      const L = this.layout
+      createWidget(widget.FILL_RECT, L.bgRect)
 
-      this.titleWidget = createWidget(widget.TEXT, TITLE_STYLE)
+      this.titleWidget = L.title ? createWidget(widget.TEXT, L.title) : null
 
       this.statusBadge = createWidget(widget.BUTTON, {
-        ...STATUS_BADGE_STYLE,
+        ...L.statusBadge,
         click_func: () => {
           if (this.state.phoneStatus === 'offline' || this.state.phoneStatus === 'camera_not_ready') {
             this.openHelp()
@@ -92,20 +82,20 @@ Page(
       })
 
       this.shutterBtn = createWidget(widget.BUTTON, {
-        ...SHUTTER_BUTTON_STYLE,
+        ...L.shutterButton,
         click_func: () => {
           this.onShutterPressed()
         }
       })
 
-      this.cancelHint = createWidget(widget.TEXT, CANCEL_HINT_STYLE)
+      this.cancelHint = createWidget(widget.TEXT, L.cancelHint)
 
       this.presetButtons = PRESET_VALUES.map((sec, idx) => {
         const label = `${sec}s`
         return {
           value: sec,
           widget: createWidget(widget.BUTTON, {
-            ...getPresetButtonStyle(idx, label),
+            ...L.getPresetButton(idx, label),
             click_func: () => {
               this.setDelay(sec)
             }
@@ -114,14 +104,14 @@ Page(
       })
 
       this.footerBtn = createWidget(widget.BUTTON, {
-        ...FOOTER_BUTTON_STYLE,
+        ...L.footerButton,
         click_func: () => {
           this.openHelp()
         }
       })
 
       this.mainWidgets = [
-        this.titleWidget,
+        ...(this.titleWidget ? [this.titleWidget] : []),
         this.statusBadge,
         this.shutterBtn,
         this.cancelHint,
@@ -139,6 +129,14 @@ Page(
       }
     },
 
+    defaultFooterText() {
+      return this.layout && this.layout.isRound ? 'QR / Manual' : 'QR Code e Manual'
+    },
+
+    offlineFooterText() {
+      return this.layout && this.layout.isRound ? 'Instalar App (QR)' : 'Abrir QR Code e Manual'
+    },
+
     openHelp() {
       if (this.state.showingHelp) return
       if (this.state.phase === 'counting') {
@@ -154,56 +152,21 @@ Page(
         } catch (_err) {}
       })
 
+      const H = this.layout.help
       const title = createWidget(widget.TEXT, {
-        x: 20,
-        y: 16,
-        w: 350,
-        h: 34,
-        color: COLORS.textPrimary,
-        text_size: 24,
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text_style: text_style.NONE,
-        text: 'Instalar App (v1.2.1)'
+        ...H.title,
+        text: 'Instalar App (v1.3.0)'
       })
 
       const qr = createWidget(widget.QRCODE, {
         content: PLAY_STORE_URL,
-        x: 105,
-        y: 70,
-        w: 180,
-        h: 180,
-        bg_x: 91,
-        bg_y: 56,
-        bg_w: 208,
-        bg_h: 208,
-        bg_radius: 16
+        ...H.qr
       })
 
-      const manual = createWidget(widget.TEXT, {
-        x: 20,
-        y: 272,
-        w: 350,
-        h: 100,
-        color: 0xd1d1d6,
-        text_size: 18,
-        align_h: align.LEFT,
-        align_v: align.TOP,
-        text_style: text_style.WRAP,
-        text: '1. Leia o QR e instale o ClickCam\n2. Abra no celular e libere a câmera\n3. Volte aqui e toque em FOTO'
-      })
+      const manual = createWidget(widget.TEXT, H.manual)
 
       const closeBtn = createWidget(widget.BUTTON, {
-        x: 45,
-        y: 382,
-        w: 300,
-        h: 52,
-        radius: 26,
-        normal_color: COLORS.primary,
-        press_color: COLORS.primaryPress,
-        color: COLORS.textPrimary,
-        text_size: 21,
-        text: 'Fechar e Testar',
+        ...H.closeBtn,
         click_func: () => {
           this.closeHelp()
         }
@@ -335,16 +298,16 @@ Page(
             this.state.phoneStatus = ready ? 'ready' : 'camera_not_ready'
             this.state.cameraMode = res.mode === 'video' ? 'video' : 'photo'
             this.state.recording = Boolean(res.recording)
-            this.state.footerText = ready ? 'QR Code e Manual' : 'Permita a câmera no cel.'
+            this.state.footerText = ready ? this.defaultFooterText() : 'Permita a câmera no cel.'
           } else {
             this.state.phoneStatus = 'offline'
-            this.state.footerText = 'Abrir QR Code e Manual'
+            this.state.footerText = this.offlineFooterText()
           }
           this.renderUI()
         })
         .catch(() => {
           this.state.phoneStatus = 'offline'
-          this.state.footerText = 'Abrir QR Code e Manual'
+          this.state.footerText = this.offlineFooterText()
           this.renderUI()
         })
     },
@@ -382,7 +345,7 @@ Page(
 
               this.resetTimer = setTimeout(() => {
                 this.state.phase = 'idle'
-                this.state.footerText = 'QR Code e Manual'
+                this.state.footerText = this.defaultFooterText()
                 this.renderUI()
               }, 1200)
               return
@@ -395,7 +358,7 @@ Page(
 
             this.resetTimer = setTimeout(() => {
               this.state.phase = 'idle'
-              this.state.footerText = 'QR Code e Manual'
+              this.state.footerText = this.defaultFooterText()
               this.renderUI()
             }, 1200)
             return
@@ -408,7 +371,7 @@ Page(
             this.state.footerText = 'Permita a câmera no cel.'
           } else {
             this.state.phoneStatus = 'offline'
-            this.state.footerText = 'Abrir QR Code e Manual'
+            this.state.footerText = this.offlineFooterText()
           }
           this.vibrate(VIBRATOR_SCENE_SHORT_STRONG)
           this.renderUI()
@@ -416,7 +379,7 @@ Page(
         .catch(() => {
           this.state.phase = 'idle'
           this.state.phoneStatus = 'offline'
-          this.state.footerText = 'Abrir QR Code e Manual'
+          this.state.footerText = this.offlineFooterText()
           this.vibrate(VIBRATOR_SCENE_SHORT_STRONG)
           this.renderUI()
         })
@@ -448,26 +411,27 @@ Page(
       if (this.state.showingHelp) return
       this.renderStatusBadge()
 
+      const sizes = this.layout.shutterSizes
       if (this.shutterBtn) {
         const phase = this.state.phase
         if (phase === 'counting') {
           this.shutterBtn.setProperty(prop.MORE, {
             text: `${this.state.remaining}`,
-            text_size: 80,
+            text_size: sizes.countdown,
             normal_color: COLORS.countdown,
             press_color: COLORS.countdownPress
           })
         } else if (phase === 'sending') {
           this.shutterBtn.setProperty(prop.MORE, {
             text: '...',
-            text_size: 48,
+            text_size: sizes.status,
             normal_color: COLORS.sending,
             press_color: COLORS.sending
           })
         } else if (phase === 'success') {
           this.shutterBtn.setProperty(prop.MORE, {
             text: 'OK!',
-            text_size: 48,
+            text_size: sizes.status,
             normal_color: COLORS.success,
             press_color: COLORS.success
           })
@@ -475,7 +439,7 @@ Page(
           if (this.state.recording) {
             this.shutterBtn.setProperty(prop.MORE, {
               text: 'PARAR',
-              text_size: 38,
+              text_size: sizes.compact,
               normal_color: COLORS.countdown,
               press_color: COLORS.countdownPress
             })
@@ -483,7 +447,7 @@ Page(
             const btnText = this.state.delay === 0 ? 'REC' : `REC\n${this.state.delay}s`
             this.shutterBtn.setProperty(prop.MORE, {
               text: btnText,
-              text_size: this.state.delay === 0 ? 44 : 38,
+              text_size: this.state.delay === 0 ? sizes.normal : sizes.compact,
               normal_color: COLORS.countdown,
               press_color: COLORS.countdownPress
             })
@@ -492,7 +456,7 @@ Page(
           const btnText = this.state.delay === 0 ? 'FOTO' : `FOTO\n${this.state.delay}s`
           this.shutterBtn.setProperty(prop.MORE, {
             text: btnText,
-            text_size: this.state.delay === 0 ? 44 : 38,
+            text_size: this.state.delay === 0 ? sizes.normal : sizes.compact,
             normal_color: COLORS.primary,
             press_color: COLORS.primaryPress
           })

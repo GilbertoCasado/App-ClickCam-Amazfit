@@ -56,6 +56,10 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.MobileAds
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.slider.Slider
 import java.util.Locale
@@ -85,7 +89,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var watchStatusBtn: ImageButton
     private lateinit var drawerGridBtn: MaterialButton
     private lateinit var drawerSoundBtn: MaterialButton
+    private lateinit var drawerProBtn: MaterialButton
+    private lateinit var drawerPrivacyBtn: MaterialButton
     private lateinit var drawerStatusText: TextView
+    private lateinit var adBannerContainer: FrameLayout
 
     private lateinit var viewfinderContainer: FrameLayout
     private lateinit var viewfinderFrame: FrameLayout
@@ -130,6 +137,9 @@ class MainActivity : AppCompatActivity() {
     private var camera: Camera? = null
     private var httpServer: LocalHttpServer? = null
     private var shutterSound: MediaActionSound? = null
+    private var billingManager: BillingManager? = null
+    private var adView: AdView? = null
+    private var proPriceLabel: String? = null
 
     private var drawerExpanded = false
     private var evExpanded = false
@@ -180,6 +190,7 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(buildUi())
         setupOrientationListener()
+        setupMonetization()
         refreshAllUi()
         loadLatestMediaThumbnail()
 
@@ -203,8 +214,14 @@ class MainActivity : AppCompatActivity() {
             permissionOverlay.visibility = View.GONE
             startCamera()
         }
+        adView?.resume()
         refreshAllUi()
         loadLatestMediaThumbnail()
+    }
+
+    override fun onPause() {
+        adView?.pause()
+        super.onPause()
     }
 
     override fun onStop() {
@@ -219,6 +236,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         stopLocalServer()
+        billingManager?.destroy()
+        billingManager = null
+        adView?.destroy()
+        adView = null
         ioExecutor.shutdownNow()
         try {
             shutterSound?.release()
@@ -366,6 +387,32 @@ class MainActivity : AppCompatActivity() {
         drawerButtonsRow.addView(drawerGridBtn)
         drawerButtonsRow.addView(drawerSoundBtn)
 
+        val drawerStoreRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+
+        drawerProBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1.3f).apply { marginEnd = dp(8) }
+            setOnClickListener { onRemoveAdsClicked() }
+        }
+
+        drawerPrivacyBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Privacidade"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
+            setOnClickListener { openPrivacyPolicy() }
+        }
+
+        drawerStoreRow.addView(drawerProBtn)
+        drawerStoreRow.addView(drawerPrivacyBtn)
+
         drawerStatusText = TextView(this).apply {
             textSize = 12f
             gravity = Gravity.CENTER
@@ -373,6 +420,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         topDrawer.addView(drawerButtonsRow)
+        topDrawer.addView(drawerStoreRow)
         topDrawer.addView(drawerStatusText)
         rootLayout.addView(topDrawer)
 
@@ -711,6 +759,16 @@ class MainActivity : AppCompatActivity() {
         shutterRow.addView(shutterOuter)
         shutterRow.addView(flipBtn)
         bottomDeck.addView(shutterRow)
+
+        adBannerContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        bottomDeck.addView(adBannerContainer)
         rootLayout.addView(bottomDeck)
 
         outerFrame.addView(rootLayout)
@@ -1227,11 +1285,13 @@ class MainActivity : AppCompatActivity() {
                 is VideoRecordEvent.Start -> {
                     startRecordingTimer()
                     refreshShutterButton()
+                    refreshAdBannerVisibility()
                 }
                 is VideoRecordEvent.Finalize -> {
                     stopRecordingTimer()
                     activeRecording = null
                     refreshShutterButton()
+                    refreshAdBannerVisibility()
                     if (!event.hasError()) {
                         val uriStr = event.outputResults.outputUri.toString()
                         ClickCamPrefs.setLastSavedMedia(this, uriStr, "video/mp4")
@@ -1261,6 +1321,7 @@ class MainActivity : AppCompatActivity() {
         activeRecording = null
         stopRecordingTimer()
         refreshShutterButton()
+        refreshAdBannerVisibility()
     }
 
     private fun startRecordingTimer() {
@@ -1440,11 +1501,21 @@ class MainActivity : AppCompatActivity() {
         val ready = hasCameraPermission() && cameraBound && httpServer?.isRunning() == true
         val port = ClickCamPrefs.getPort(this)
         drawerStatusText.text = if (ready) {
-            "● Amazfit Bip 6 pronto (127.0.0.1:$port)"
+            "● Relógio pronto (127.0.0.1:$port)"
         } else {
             "○ Aguardando câmera ou serviço local"
         }
         drawerStatusText.setTextColor(if (ready) greenColor else orangeColor)
+
+        val adsRemoved = ClickCamPrefs.isAdsRemoved(this)
+        if (adsRemoved) {
+            drawerProBtn.text = "ClickCam Pro ✓"
+            drawerProBtn.setTextColor(greenColor)
+        } else {
+            val priceSuffix = proPriceLabel?.let { " ($it)" } ?: ""
+            drawerProBtn.text = "Remover anúncios$priceSuffix"
+            drawerProBtn.setTextColor(amberColor)
+        }
     }
 
     private fun refreshGridUi() {
@@ -1524,6 +1595,81 @@ class MainActivity : AppCompatActivity() {
             lp.height = dp(62)
             shutterInner.layoutParams = lp
             shutterInner.background = circleDrawable(Color.WHITE)
+        }
+    }
+
+    private fun setupMonetization() {
+        billingManager = BillingManager(this) { isPro, formattedPrice ->
+            mainHandler.post {
+                proPriceLabel = formattedPrice
+                refreshDrawerUi()
+                refreshAdBannerVisibility()
+                if (isPro) {
+                    Toast.makeText(this, "ClickCam Pro ativo — anúncios removidos!", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.also { it.startConnection() }
+
+        if (!ClickCamPrefs.isAdsRemoved(this)) {
+            try {
+                MobileAds.initialize(this) {}
+                val banner = AdView(this).apply {
+                    adUnitId = BuildConfig.ADMOB_BANNER_ID
+                    setAdSize(AdSize.BANNER)
+                    layoutParams = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        Gravity.CENTER
+                    )
+                }
+                adBannerContainer.removeAllViews()
+                adBannerContainer.addView(banner)
+                adView = banner
+                banner.loadAd(AdRequest.Builder().build())
+            } catch (_: Exception) {
+                adBannerContainer.visibility = View.GONE
+            }
+        }
+        refreshAdBannerVisibility()
+    }
+
+    private fun refreshAdBannerVisibility() {
+        val show = AdVisibilityPolicy.shouldShowAds(
+            isAdsRemoved = ClickCamPrefs.isAdsRemoved(this),
+            isRecordingVideo = activeRecording != null
+        )
+        if (show && adView != null) {
+            adBannerContainer.visibility = View.VISIBLE
+        } else {
+            adBannerContainer.visibility = View.GONE
+            if (ClickCamPrefs.isAdsRemoved(this)) {
+                adView?.destroy()
+                adView = null
+                adBannerContainer.removeAllViews()
+            }
+        }
+    }
+
+    private fun onRemoveAdsClicked() {
+        if (ClickCamPrefs.isAdsRemoved(this)) {
+            Toast.makeText(this, "Anúncios já removidos nesta conta Google Play.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val launched = billingManager?.launchPurchase(this) == true
+        if (!launched) {
+            Toast.makeText(
+                this,
+                "Compra disponível após publicação na Google Play Store.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun openPrivacyPolicy() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MonetizationConfig.PRIVACY_POLICY_URL)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Não foi possível abrir o navegador.", Toast.LENGTH_SHORT).show()
         }
     }
 

@@ -5,8 +5,8 @@
     "appName": "ClickCam",
     "appType": "app",
     "version": {
-      "code": 4,
-      "name": "1.2.1"
+      "code": 5,
+      "name": "1.3.0"
     },
     "icon": "icon.png",
     "vender": "gilberto",
@@ -23,7 +23,7 @@
     }
   },
   "targets": {
-    "bip-6": {
+    "square": {
       "module": {
         "page": {
           "pages": [
@@ -35,20 +35,105 @@
         }
       },
       "platforms": [
-        {
-          "name": "bip-6",
-          "deviceSource": 9765120
-        },
-        {
-          "name": "bip-6-w",
-          "deviceSource": 9765121
-        },
-        {
-          "name": "bip-6-c",
-          "deviceSource": 10158337
-        }
+        { "name": "bip-6", "deviceSource": 9765120 },
+        { "name": "bip-6-w", "deviceSource": 9765121 },
+        { "name": "bip-6-c", "deviceSource": 10158337 },
+        { "name": "active-cn", "deviceSource": 8323328 },
+        { "name": "active", "deviceSource": 8323329 },
+        { "name": "active-2-sq-cn", "deviceSource": 10223872 },
+        { "name": "active-2-sq-nfc", "deviceSource": 10223873 },
+        { "name": "active-2-sq", "deviceSource": 10223875 },
+        { "name": "gts-4-cn", "deviceSource": 7995648 },
+        { "name": "gts-4", "deviceSource": 7995649 },
+        { "name": "cheetah-sq", "deviceSource": 8257793 },
+        { "name": "bip-5-unity", "deviceSource": 8782081 },
+        { "name": "bip-5-unity-a", "deviceSource": 8782088 },
+        { "name": "bip-5-core", "deviceSource": 8782089 },
+        { "name": "bip-max", "deviceSource": 11206915 }
       ],
       "designWidth": 390
+    },
+    "round": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        { "name": "balance-cn", "deviceSource": 8519936 },
+        { "name": "balance-wn", "deviceSource": 8519937 },
+        { "name": "balance", "deviceSource": 8519939 },
+        { "name": "balance-2-cn", "deviceSource": 9568512 },
+        { "name": "balance-2-wn", "deviceSource": 9568513 },
+        { "name": "balance-2", "deviceSource": 9568515 },
+        { "name": "balance-2-xt-cn", "deviceSource": 10486016 },
+        { "name": "balance-2-xt-wn", "deviceSource": 10486017 },
+        { "name": "balance-2-xt", "deviceSource": 10486019 },
+        { "name": "balance-ultra-cn", "deviceSource": 11075840 },
+        { "name": "balance-ultra-wn", "deviceSource": 11075841 },
+        { "name": "balance-ultra-3s", "deviceSource": 11092224 },
+        { "name": "balance-ultra-3s-wn", "deviceSource": 11092225 },
+        { "name": "balance-3-cn", "deviceSource": 11141376 },
+        { "name": "balance-3-wn", "deviceSource": 11141377 },
+        { "name": "balance-3", "deviceSource": 11141379 },
+        { "name": "balance-3-ti-cn", "deviceSource": 11145472 },
+        { "name": "balance-3-ti-wn", "deviceSource": 11145473 },
+        { "name": "balance-3-ti", "deviceSource": 11145475 },
+        { "name": "t-rex-3-cn", "deviceSource": 8716544 },
+        { "name": "t-rex-3-wn", "deviceSource": 8716545 },
+        { "name": "t-rex-3", "deviceSource": 8716547 },
+        { "name": "t-rex-3-pro-48-cn", "deviceSource": 10551552 },
+        { "name": "t-rex-3-pro-48-wn", "deviceSource": 10551553 },
+        { "name": "t-rex-3-pro-48", "deviceSource": 10551555 },
+        { "name": "t-rex-3-pro-44-cn", "deviceSource": 10682624 },
+        { "name": "t-rex-3-pro-44-wn", "deviceSource": 10682625 },
+        { "name": "t-rex-3-pro-44", "deviceSource": 10682627 },
+        { "name": "t-rex-ultra-cn", "deviceSource": 6553856 },
+        { "name": "t-rex-ultra", "deviceSource": 6553857 },
+        { "name": "t-rex-ultra-2-cn", "deviceSource": 10879232 },
+        { "name": "t-rex-ultra-2-wn", "deviceSource": 10879233 },
+        { "name": "t-rex-ultra-2", "deviceSource": 10879235 },
+        { "name": "t-rex-dual-solar-cn", "deviceSource": 11403520 },
+        { "name": "t-rex-dual-solar-wn", "deviceSource": 11403521 },
+        { "name": "active-2-cn", "deviceSource": 8913152 },
+        { "name": "active-2-nfc", "deviceSource": 8913153 },
+        { "name": "active-2-64-cn", "deviceSource": 10092800 },
+        { "name": "active-2-64-nfc", "deviceSource": 10092801 },
+        { "name": "active-2", "deviceSource": 8913155 },
+        { "name": "active-2-na", "deviceSource": 8913159 },
+        { "name": "active-2-64", "deviceSource": 10092803 },
+        { "name": "active-2-64-na", "deviceSource": 10092807 },
+        { "name": "active-2-golf", "deviceSource": 10617091 },
+        { "name": "active-max-wn", "deviceSource": 10813697 },
+        { "name": "active-max", "deviceSource": 10813699 },
+        { "name": "active-3-premium-cn", "deviceSource": 10944768 },
+        { "name": "active-3-premium-wn", "deviceSource": 10944769 },
+        { "name": "active-3-premium", "deviceSource": 10944771 },
+        { "name": "active-3-premium-sw", "deviceSource": 10948867 },
+        { "name": "gtr-4-cn", "deviceSource": 7930112 },
+        { "name": "gtr-4", "deviceSource": 7930113 },
+        { "name": "gtr-4-le", "deviceSource": 7864577 },
+        { "name": "cheetah-pro-cn", "deviceSource": 8126720 },
+        { "name": "cheetah-pro", "deviceSource": 8126721 },
+        { "name": "cheetah-pro-kk", "deviceSource": 8126727 },
+        { "name": "cheetah-round-cn", "deviceSource": 8192256 },
+        { "name": "cheetah-round", "deviceSource": 8192257 },
+        { "name": "cheetah-2-ultra-cn", "deviceSource": 9978112 },
+        { "name": "cheetah-2-ultra-wn", "deviceSource": 9978113 },
+        { "name": "cheetah-2-pro-cn", "deviceSource": 11010304 },
+        { "name": "cheetah-2-pro-wn", "deviceSource": 11010305 },
+        { "name": "cheetah-2-pro", "deviceSource": 11010307 },
+        { "name": "falcon-cn", "deviceSource": 414 },
+        { "name": "falcon", "deviceSource": 415 },
+        { "name": "active-edge-cn", "deviceSource": 8388864 },
+        { "name": "active-edge", "deviceSource": 8388865 }
+      ],
+      "designWidth": 480
     }
   },
   "defaultLanguage": "pt-BR",

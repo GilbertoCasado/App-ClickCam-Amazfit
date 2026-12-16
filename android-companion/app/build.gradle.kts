@@ -1,8 +1,26 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+val testAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
+val testAdMobBannerId = "ca-app-pub-3940256099942544/6300978111"
+
+val admobProps = Properties().apply {
+    val file = rootProject.file("admob.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+val keystoreProps = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
 }
 
 android {
@@ -13,14 +31,39 @@ android {
         applicationId = "com.clickcam.companion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile")?.isNotBlank() == true) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            manifestPlaceholders["ADMOB_APP_ID"] = testAdMobAppId
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"$testAdMobBannerId\"")
+        }
         release {
+            val releaseAppId = admobProps.getProperty("ADMOB_APP_ID")?.takeIf { it.isNotBlank() } ?: testAdMobAppId
+            val releaseBannerId = admobProps.getProperty("ADMOB_BANNER_ID")?.takeIf { it.isNotBlank() } ?: testAdMobBannerId
+            manifestPlaceholders["ADMOB_APP_ID"] = releaseAppId
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"$releaseBannerId\"")
+
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -53,6 +96,10 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
     implementation("androidx.camera:camera-view:$cameraxVersion")
     implementation("androidx.camera:camera-video:$cameraxVersion")
+
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
+    implementation("com.android.billingclient:billing-ktx:7.1.1")
+    implementation("com.google.guava:guava:32.1.3-android")
 
     testImplementation("junit:junit:4.13.2")
 }

@@ -18,6 +18,7 @@ object ClickCamPrefs {
     private const val KEY_SHUTTER_SOUND = "shutter_sound"
     private const val KEY_LAST_URI = "last_saved_uri"
     private const val KEY_LAST_MIME = "last_saved_mime"
+    private const val KEY_ADS_REMOVED = "ads_removed"
 
     const val DEFAULT_PORT = 8765
     private const val MAX_EVENTS = 10
@@ -92,6 +93,13 @@ object ClickCamPrefs {
             .putString(KEY_LAST_URI, uri)
             .putString(KEY_LAST_MIME, mimeType)
             .apply()
+    }
+
+    fun isAdsRemoved(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ADS_REMOVED, false)
+
+    fun setAdsRemoved(context: Context, removed: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ADS_REMOVED, removed).apply()
     }
 
     fun appendEvent(message: String) {

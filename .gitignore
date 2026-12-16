@@ -8,6 +8,10 @@ android-companion/.gradle/
 android-companion/build/
 android-companion/app/build/
 android-companion/local.properties
+android-companion/keystore.properties
+android-companion/admob.properties
+android-companion/*.jks
+android-companion/*.keystore
 *.iml
 .idea/
 
