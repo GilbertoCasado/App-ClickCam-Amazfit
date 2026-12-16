@@ -1,7 +1,7 @@
 import { BaseSideService } from '@zeppos/zml/base-side'
 
 const COMPANION_BASE_URL = 'http://127.0.0.1:8765'
-const REQUEST_TIMEOUT_MS = 4500
+const REQUEST_TIMEOUT_MS = 9000
 
 function parseBody(body) {
   if (!body) return {}
@@ -34,10 +34,14 @@ async function handlePing(res) {
       }
     })
     const data = parseBody(response && response.body)
+    const cameraReady = Boolean(data.cameraReady ?? data.accessibilityEnabled)
     res(null, {
       ok: Boolean(data.ok),
-      accessibilityEnabled: Boolean(data.accessibilityEnabled),
-      mode: data.mode || 'AUTO_THEN_TAP'
+      cameraReady,
+      lens: data.lens || 'back',
+      flash: data.flash || 'auto',
+      mode: data.mode || 'photo',
+      recording: Boolean(data.recording)
     })
   } catch (err) {
     res(null, {
@@ -70,14 +74,15 @@ async function handleTriggerShutter(params, res) {
       res(null, {
         ok: true,
         method: data.method || 'unknown',
-        detail: data.detail || 'Disparo enviado'
+        detail: data.detail || 'Disparo enviado',
+        recording: Boolean(data.recording)
       })
       return
     }
 
     res(null, {
       ok: false,
-      error: data.error || (status === 503 ? 'accessibility_off' : 'companion_error'),
+      error: data.error || (status === 503 ? 'camera_not_ready' : 'companion_error'),
       detail: data.detail || `HTTP ${status}`
     })
   } catch (err) {

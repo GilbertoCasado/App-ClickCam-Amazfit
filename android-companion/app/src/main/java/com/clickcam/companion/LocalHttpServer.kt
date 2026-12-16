@@ -19,9 +19,13 @@ data class HttpResponsePayload(
 
 class LocalHttpServer(
     private val port: Int = ClickCamPrefs.DEFAULT_PORT,
-    private val isAccessibilityEnabled: () -> Boolean,
-    private val getCurrentMode: () -> String,
-    private val onShutterRequest: () -> ShutterResult
+    private val isCameraReady: () -> Boolean,
+    private val getLens: () -> String,
+    private val getFlash: () -> String,
+    private val getMode: () -> String = { CaptureMode.PHOTO.wireValue },
+    private val isRecording: () -> Boolean = { false },
+    private val onShutterRequest: () -> CaptureResult,
+    private val onSwitchLensRequest: () -> String
 ) {
     private val running = AtomicBoolean(false)
     @Volatile
@@ -73,7 +77,7 @@ class LocalHttpServer(
     private fun handleClient(client: Socket) {
         client.use { sock ->
             try {
-                sock.soTimeout = 3000
+                sock.soTimeout = 10000
                 val input = BufferedInputStream(sock.getInputStream())
                 val requestLine = readLine(input) ?: return
                 val parts = requestLine.trim().split(" ")
@@ -126,31 +130,35 @@ class LocalHttpServer(
     private fun route(method: String, path: String): HttpResponsePayload {
         return when {
             method == "GET" && path == "/ping" -> {
-                val acc = isAccessibilityEnabled()
-                val mode = escapeJson(getCurrentMode())
+                val ready = isCameraReady()
+                val lens = escapeJson(getLens())
+                val flash = escapeJson(getFlash())
+                val mode = escapeJson(getMode())
+                val recording = isRecording()
                 HttpResponsePayload(
                     200,
                     "OK",
-                    """{"ok":true,"service":"clickcam","accessibilityEnabled":$acc,"mode":"$mode"}"""
+                    """{"ok":true,"service":"clickcam","version":"1.2.0","cameraReady":$ready,"accessibilityEnabled":$ready,"lens":"$lens","flash":"$flash","mode":"$mode","recording":$recording}"""
                 )
             }
 
             (method == "POST" || method == "GET") && path == "/shutter" -> {
-                if (!isAccessibilityEnabled()) {
+                if (!isCameraReady()) {
                     HttpResponsePayload(
                         503,
                         "Service Unavailable",
-                        """{"ok":false,"error":"accessibility_off","detail":"Serviço de acessibilidade desativado"}"""
+                        """{"ok":false,"error":"camera_not_ready","detail":"Abra o app ClickCam e permita a câmera"}"""
                     )
                 } else {
                     val result = onShutterRequest()
                     val detailEscaped = escapeJson(result.detail)
                     val methodEscaped = escapeJson(result.method)
+                    val uriField = result.savedUri?.let { ""","savedUri":"${escapeJson(it)}"""" } ?: ""
                     if (result.ok) {
                         HttpResponsePayload(
                             200,
                             "OK",
-                            """{"ok":true,"method":"$methodEscaped","detail":"$detailEscaped"}"""
+                            """{"ok":true,"method":"$methodEscaped","detail":"$detailEscaped","recording":${result.recording}$uriField}"""
                         )
                     } else {
                         HttpResponsePayload(
@@ -160,6 +168,15 @@ class LocalHttpServer(
                         )
                     }
                 }
+            }
+
+            method == "POST" && path == "/switch-lens" -> {
+                val lens = escapeJson(onSwitchLensRequest())
+                HttpResponsePayload(
+                    200,
+                    "OK",
+                    """{"ok":true,"lens":"$lens"}"""
+                )
             }
 
             else -> HttpResponsePayload(

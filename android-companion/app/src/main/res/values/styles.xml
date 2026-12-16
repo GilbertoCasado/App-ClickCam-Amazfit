@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ClickCam" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#0A84FF</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
+    <style name="Theme.ClickCam" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#F5B841</item>
+        <item name="colorOnPrimary">#000000</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

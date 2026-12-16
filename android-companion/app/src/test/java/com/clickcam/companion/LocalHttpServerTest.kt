@@ -18,14 +18,40 @@ class LocalHttpServerTest {
     }
 
     @Test
-    fun respondsToPingShutterAndUnknownRoutes() {
-        var accEnabled = true
+    fun respondsToPingShutterSwitchLensAndUnknownRoutes() {
+        var cameraReady = true
+        var currentLens = CameraLens.BACK
+        var mode = CaptureMode.PHOTO
+        var recording = false
+
         val httpServer = LocalHttpServer(
             port = 0,
-            isAccessibilityEnabled = { accEnabled },
-            getCurrentMode = { TriggerMode.AUTO_THEN_TAP.wireValue },
+            isCameraReady = { cameraReady },
+            getLens = { currentLens.wireValue },
+            getFlash = { FlashSetting.AUTO.wireValue },
+            getMode = { mode.wireValue },
+            isRecording = { recording },
             onShutterRequest = {
-                ShutterResult(ok = true, method = "accessibility_click", detail = "OK")
+                if (mode == CaptureMode.VIDEO) {
+                    recording = !recording
+                    CaptureResult(
+                        ok = true,
+                        method = if (recording) "camerax_video_start" else "camerax_video_stop",
+                        detail = if (recording) "Gravando vídeo" else "Gravação finalizada",
+                        recording = recording
+                    )
+                } else {
+                    CaptureResult(
+                        ok = true,
+                        method = "camerax",
+                        detail = "Foto salva na Galeria",
+                        savedUri = "content://media/external/images/media/42"
+                    )
+                }
+            },
+            onSwitchLensRequest = {
+                currentLens = currentLens.toggle()
+                currentLens.wireValue
             }
         )
         httpServer.start()
@@ -42,9 +68,12 @@ class LocalHttpServerTest {
         assertEquals(200, pingConn.responseCode)
         val pingBody = pingConn.inputStream.bufferedReader().readText()
         assertTrue(pingBody.contains(""""ok":true"""))
-        assertTrue(pingBody.contains(""""accessibilityEnabled":true"""))
+        assertTrue(pingBody.contains(""""version":"1.2.0""""))
+        assertTrue(pingBody.contains(""""cameraReady":true"""))
+        assertTrue(pingBody.contains(""""mode":"photo""""))
+        assertTrue(pingBody.contains(""""recording":false"""))
 
-        // 2. POST /shutter with accessibility ON
+        // 2. POST /shutter in photo mode
         val shutterConn = (URL("http://127.0.0.1:$port/shutter").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             doOutput = true
@@ -54,10 +83,33 @@ class LocalHttpServerTest {
         assertEquals(200, shutterConn.responseCode)
         val shutterBody = shutterConn.inputStream.bufferedReader().readText()
         assertTrue(shutterBody.contains(""""ok":true"""))
-        assertTrue(shutterBody.contains(""""method":"accessibility_click""""))
+        assertTrue(shutterBody.contains(""""method":"camerax""""))
+        assertTrue(shutterBody.contains(""""savedUri":"content://media/external/images/media/42""""))
 
-        // 3. POST /shutter with accessibility OFF -> 503
-        accEnabled = false
+        // 3. POST /shutter in video mode
+        mode = CaptureMode.VIDEO
+        val videoConn = (URL("http://127.0.0.1:$port/shutter").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            outputStream.use { it.write("{}".toByteArray()) }
+        }
+        assertEquals(200, videoConn.responseCode)
+        val videoBody = videoConn.inputStream.bufferedReader().readText()
+        assertTrue(videoBody.contains(""""method":"camerax_video_start""""))
+        assertTrue(videoBody.contains(""""recording":true"""))
+
+        // 4. POST /switch-lens -> 200 and toggles lens
+        val switchConn = (URL("http://127.0.0.1:$port/switch-lens").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            outputStream.use { it.write(ByteArray(0)) }
+        }
+        assertEquals(200, switchConn.responseCode)
+        val switchBody = switchConn.inputStream.bufferedReader().readText()
+        assertTrue(switchBody.contains(""""lens":"front""""))
+
+        // 5. POST /shutter when camera is not ready -> 503
+        cameraReady = false
         val disabledConn = (URL("http://127.0.0.1:$port/shutter").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             doOutput = true
@@ -65,9 +117,9 @@ class LocalHttpServerTest {
         }
         assertEquals(503, disabledConn.responseCode)
         val disabledBody = disabledConn.errorStream.bufferedReader().readText()
-        assertTrue(disabledBody.contains(""""error":"accessibility_off""""))
+        assertTrue(disabledBody.contains(""""error":"camera_not_ready""""))
 
-        // 4. GET /unknown -> 404
+        // 6. GET /unknown -> 404
         val notFoundConn = (URL("http://127.0.0.1:$port/unknown").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
         }

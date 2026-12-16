@@ -1,381 +1,1578 @@
 package com.clickcam.companion
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.hardware.SensorManager
+import android.media.MediaActionSound
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.util.Size
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.OrientationEventListener
+import android.view.ScaleGestureDetector
+import android.view.Surface
+import android.view.View
+import android.view.ViewOutlineProvider
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
+import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
 import com.google.android.material.slider.Slider
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var serverStatusText: TextView
-    private lateinit var accessibilityStatusText: TextView
-    private lateinit var batteryStatusText: TextView
-    private lateinit var toggleServerBtn: MaterialButton
-    private lateinit var radioAuto: RadioButton
-    private lateinit var radioFixed: RadioButton
-    private lateinit var xLabel: TextView
-    private lateinit var yLabel: TextView
-    private lateinit var xSlider: Slider
-    private lateinit var ySlider: Slider
-    private lateinit var logText: TextView
+    private val amberColor = Color.parseColor("#F5B841")
+    private val greenColor = Color.parseColor("#30D158")
+    private val orangeColor = Color.parseColor("#FF9F0A")
+    private val redColor = Color.parseColor("#FF3B30")
+    private val pillDarkBg = Color.parseColor("#77000000")
+
+    private lateinit var rootLayout: LinearLayout
+    private lateinit var topBar: LinearLayout
+    private lateinit var topDrawer: LinearLayout
+    private lateinit var flashIconBtn: ImageButton
+    private lateinit var timerBtn: FrameLayout
+    private lateinit var timerIcon: ImageView
+    private lateinit var timerBadge: TextView
+    private lateinit var ratioBtn: TextView
+    private lateinit var drawerChevronBtn: ImageButton
+    private lateinit var watchStatusBtn: ImageButton
+    private lateinit var drawerGridBtn: MaterialButton
+    private lateinit var drawerSoundBtn: MaterialButton
+    private lateinit var drawerStatusText: TextView
+
+    private lateinit var viewfinderContainer: FrameLayout
+    private lateinit var viewfinderFrame: FrameLayout
+    private lateinit var previewView: PreviewView
+    private lateinit var gridOverlay: GridOverlayView
+    private lateinit var focusRing: FocusRingView
+    private lateinit var flashOverlay: View
+    private lateinit var countdownOverlayText: TextView
+    private lateinit var recordingTimerPill: TextView
+    private lateinit var evBar: LinearLayout
+    private lateinit var evValueText: TextView
+    private lateinit var evSlider: Slider
+    private lateinit var exposureBtn: ImageButton
+    private lateinit var zoomCapsule: LinearLayout
+    private lateinit var quickGridBtn: ImageButton
+
+    private lateinit var bottomDeck: LinearLayout
+    private lateinit var videoModeTab: LinearLayout
+    private lateinit var videoModeIndicator: View
+    private lateinit var videoModeText: TextView
+    private lateinit var photoModeTab: LinearLayout
+    private lateinit var photoModeIndicator: View
+    private lateinit var photoModeText: TextView
+
+    private lateinit var thumbnailView: ImageView
+    private lateinit var shutterOuter: FrameLayout
+    private lateinit var shutterInner: View
+    private lateinit var shutterCountdownLabel: TextView
+    private lateinit var flipBtn: ImageButton
+
+    private lateinit var permissionOverlay: LinearLayout
+    private lateinit var permissionMessage: TextView
+    private lateinit var permissionActionBtn: MaterialButton
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioExecutor = Executors.newSingleThreadExecutor()
 
-    private val notificationPermissionLauncher = registerForActivityResult(
+    private var cameraProvider: ProcessCameraProvider? = null
+    private var imageCapture: ImageCapture? = null
+    private var videoCapture: VideoCapture<Recorder>? = null
+    private var activeRecording: Recording? = null
+    private var camera: Camera? = null
+    private var httpServer: LocalHttpServer? = null
+    private var shutterSound: MediaActionSound? = null
+
+    private var drawerExpanded = false
+    private var evExpanded = false
+    private var currentZoomRatio = 1.0f
+    private var minZoomRatio = 1.0f
+    private var maxZoomRatio = 4.0f
+    private var zoomPresets = listOf(1.0f)
+
+    private var phoneTimerRemaining = 0
+    private var phoneTimerRunnable: Runnable? = null
+    private var recordingStartMs = 0L
+    private var recordingTickRunnable: Runnable? = null
+    private var currentRotationSteps = 0
+    private var currentTargetRotation = Surface.ROTATION_0
+    private var orientationListener: OrientationEventListener? = null
+
+    @Volatile
+    private var cameraBound = false
+
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            permissionOverlay.visibility = View.GONE
+            startCamera()
+        } else {
+            showPermissionOverlay(permanentlyDenied = !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA))
+        }
+        refreshAllUi()
+    }
+
+    private val audioPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
-        ClickCamForegroundService.start(this)
-        refreshStatuses()
-    }
-
-    private val serviceStateListener: (Boolean) -> Unit = {
-        mainHandler.post { refreshStatuses() }
-    }
-
-    private val eventListener: () -> Unit = {
-        mainHandler.post { refreshLogs() }
+        // Proceed with video recording whether audio was granted or denied (silent fallback)
+        toggleVideoRecordingAsync {}
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        shutterSound = try {
+            MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) }
+        } catch (_: Exception) {
+            null
+        }
+
         setContentView(buildUi())
+        setupOrientationListener()
+        refreshAllUi()
+        loadLatestMediaThumbnail()
 
-        ClickCamForegroundService.addStateListener(serviceStateListener)
-        ClickCamPrefs.addEventListener(eventListener)
+        if (hasCameraPermission()) {
+            permissionOverlay.visibility = View.GONE
+            startCamera()
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
 
-        loadSettingsIntoUi()
-        refreshStatuses()
-        refreshLogs()
+    override fun onStart() {
+        super.onStart()
+        orientationListener?.enable()
+        startLocalServer()
     }
 
     override fun onResume() {
         super.onResume()
-        refreshStatuses()
-        refreshLogs()
+        if (hasCameraPermission() && !cameraBound) {
+            permissionOverlay.visibility = View.GONE
+            startCamera()
+        }
+        refreshAllUi()
+        loadLatestMediaThumbnail()
+    }
+
+    override fun onStop() {
+        orientationListener?.disable()
+        if (activeRecording != null) {
+            stopVideoRecording()
+        }
+        cancelPhoneTimer()
+        stopLocalServer()
+        super.onStop()
     }
 
     override fun onDestroy() {
-        ClickCamForegroundService.removeStateListener(serviceStateListener)
-        ClickCamPrefs.removeEventListener(eventListener)
+        stopLocalServer()
+        ioExecutor.shutdownNow()
+        try {
+            shutterSound?.release()
+        } catch (_: Exception) {}
+        shutterSound = null
         mainHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 
-    private fun buildUi(): ScrollView {
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildUi(): FrameLayout {
+        val outerFrame = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
         }
-        val root = LinearLayout(this).apply {
+
+        rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(24), dp(16), dp(24))
+            setBackgroundColor(Color.BLACK)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
         }
 
-        val header = TextView(this).apply {
-            text = "ClickCam Companion"
-            textSize = 24f
-            setTypeface(null, Typeface.BOLD)
-        }
-        val subtitle = TextView(this).apply {
-            text = "Ponte local para disparar a câmera pelo Amazfit Bip 6 (127.0.0.1:${ClickCamPrefs.getPort(this@MainActivity)})"
-            textSize = 14f
-            setPadding(0, dp(4), 0, dp(16))
-        }
-        root.addView(header)
-        root.addView(subtitle)
-
-        // Card 1: Status e Controle
-        val statusCard = createCard()
-        val statusBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-        }
-        statusBox.addView(sectionTitle("1. Status e Permissões"))
-
-        serverStatusText = TextView(this).apply {
-            textSize = 15f
-            setPadding(0, dp(8), 0, dp(4))
-        }
-        accessibilityStatusText = TextView(this).apply {
-            textSize = 15f
-            setPadding(0, dp(2), 0, dp(4))
-        }
-        batteryStatusText = TextView(this).apply {
-            textSize = 14f
-            setPadding(0, dp(2), 0, dp(12))
-        }
-
-        toggleServerBtn = MaterialButton(this).apply {
-            text = "Ligar Serviço"
-            setOnClickListener {
-                if (ClickCamForegroundService.isRunning) {
-                    ClickCamForegroundService.stop(this@MainActivity)
-                } else {
-                    ensureNotificationPermissionAndStart()
-                }
-            }
-        }
-        val openAccBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "Abrir Acessibilidade"
-            setOnClickListener {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }
-        }
-        val batteryBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "Desativar Otimização de Bateria (HyperOS)"
-            setOnClickListener { requestIgnoreBatteryOptimizations() }
-        }
-
-        statusBox.addView(serverStatusText)
-        statusBox.addView(accessibilityStatusText)
-        statusBox.addView(batteryStatusText)
-        statusBox.addView(toggleServerBtn)
-        statusBox.addView(openAccBtn)
-        statusBox.addView(batteryBtn)
-        statusCard.addView(statusBox)
-        root.addView(statusCard)
-
-        // Card 2: Modo de Disparo & Calibração
-        val calibrationCard = createCard()
-        val calBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-        }
-        calBox.addView(sectionTitle("2. Disparo e Calibração"))
-
-        radioAuto = RadioButton(this).apply {
-            text = "Automático + Toque Fallback (Recomendado)"
-        }
-        radioFixed = RadioButton(this).apply {
-            text = "Sempre tocar na posição calibrada"
-        }
-        val radioGroup = RadioGroup(this).apply {
-            addView(radioAuto)
-            addView(radioFixed)
-            setPadding(0, dp(8), 0, dp(8))
-            setOnCheckedChangeListener { _, checkedId ->
-                val mode = if (checkedId == radioFixed.id) {
-                    TriggerMode.FIXED_TAP
-                } else {
-                    TriggerMode.AUTO_THEN_TAP
-                }
-                ClickCamPrefs.setTriggerMode(this@MainActivity, mode)
-            }
-        }
-        calBox.addView(radioGroup)
-
-        xLabel = TextView(this).apply { textSize = 14f }
-        xSlider = Slider(this).apply {
-            valueFrom = 10f
-            valueTo = 90f
-            stepSize = 1f
-            addOnChangeListener { _, value, fromUser ->
-                if (fromUser) {
-                    ClickCamPrefs.setTapCoordinates(this@MainActivity, value / 100f, ySlider.value / 100f)
-                }
-                xLabel.text = "Posição horizontal (X): ${value.toInt()}%"
-            }
-        }
-
-        yLabel = TextView(this).apply { textSize = 14f }
-        ySlider = Slider(this).apply {
-            valueFrom = 10f
-            valueTo = 95f
-            stepSize = 1f
-            addOnChangeListener { _, value, fromUser ->
-                if (fromUser) {
-                    ClickCamPrefs.setTapCoordinates(this@MainActivity, xSlider.value / 100f, value / 100f)
-                }
-                yLabel.text = "Posição vertical (Y): ${value.toInt()}%"
-            }
-        }
-
-        val resetBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "Restaurar Padrão (50% / 86%)"
-            setOnClickListener {
-                ClickCamPrefs.resetTapCoordinates(this@MainActivity)
-                loadSettingsIntoUi()
-            }
-        }
-
-        val testBtn = MaterialButton(this).apply {
-            text = "Testar Disparo (abre câmera e clica em 4s)"
-            setOnClickListener { runSelfTest() }
-        }
-
-        calBox.addView(xLabel)
-        calBox.addView(xSlider)
-        calBox.addView(yLabel)
-        calBox.addView(ySlider)
-        calBox.addView(resetBtn)
-        calBox.addView(testBtn)
-        calibrationCard.addView(calBox)
-        root.addView(calibrationCard)
-
-        // Card 3: Log Recente
-        val logCard = createCard()
-        val logBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-        }
-        logBox.addView(sectionTitle("3. Eventos Recentes"))
-        logText = TextView(this).apply {
-            textSize = 13f
-            typeface = Typeface.MONOSPACE
-            setPadding(0, dp(8), 0, 0)
-        }
-        logBox.addView(logText)
-        logCard.addView(logBox)
-        root.addView(logCard)
-
-        scroll.addView(root)
-        return scroll
-    }
-
-    private fun createCard(): MaterialCardView =
-        MaterialCardView(this).apply {
-            val lp = LinearLayout.LayoutParams(
+        // 1. TOP BAR
+        topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.BLACK)
+            setPadding(dp(8), dp(8), dp(8), dp(6))
+            layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(16)
-            }
-            layoutParams = lp
-            radius = dp(16).toFloat()
-            cardElevation = dp(2).toFloat()
+            )
         }
 
-    private fun sectionTitle(title: String): TextView =
-        TextView(this).apply {
-            text = title
-            textSize = 17f
+        flashIconBtn = createTopIconButton(R.drawable.ic_flash_off) {
+            val next = ClickCamPrefs.getFlash(this).next()
+            ClickCamPrefs.setFlash(this, next)
+            applyFlashSetting(next)
+            refreshTopBar()
+        }
+
+        timerBtn = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+            setOnClickListener {
+                val next = ClickCamPrefs.getPhoneTimer(this@MainActivity).next()
+                ClickCamPrefs.setPhoneTimer(this@MainActivity, next)
+                refreshTopBar()
+            }
+        }
+        timerIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_timer)
+            layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
+        }
+        timerBadge = TextView(this).apply {
+            textSize = 10f
             setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.START
-        }
-
-    private fun loadSettingsIntoUi() {
-        val mode = ClickCamPrefs.getTriggerMode(this)
-        if (mode == TriggerMode.FIXED_TAP) {
-            radioFixed.isChecked = true
-        } else {
-            radioAuto.isChecked = true
-        }
-
-        val xPct = (ClickCamPrefs.getTapXPercent(this) * 100f).toInt().toFloat().coerceIn(10f, 90f)
-        val yPct = (ClickCamPrefs.getTapYPercent(this) * 100f).toInt().toFloat().coerceIn(10f, 95f)
-        xSlider.value = xPct
-        ySlider.value = yPct
-        xLabel.text = "Posição horizontal (X): ${xPct.toInt()}%"
-        yLabel.text = "Posição vertical (Y): ${yPct.toInt()}%"
-    }
-
-    private fun refreshStatuses() {
-        val running = ClickCamForegroundService.isRunning
-        val port = ClickCamPrefs.getPort(this)
-        serverStatusText.text = if (running) {
-            "Servidor local: ATIVO em 127.0.0.1:$port"
-        } else {
-            "Servidor local: PARADO"
-        }
-        toggleServerBtn.text = if (running) "Desligar Serviço" else "Ligar Serviço"
-
-        val accOn = ShutterAccessibilityService.isConnected()
-        accessibilityStatusText.text = if (accOn) {
-            "Acessibilidade: ATIVADA"
-        } else {
-            "Acessibilidade: DESATIVADA (toque abaixo para ativar)"
-        }
-
-        val pm = getSystemService(PowerManager::class.java)
-        val ignoringBattery = pm?.isIgnoringBatteryOptimizations(packageName) == true
-        batteryStatusText.text = if (ignoringBattery) {
-            "Bateria em segundo plano: Sem restrições"
-        } else {
-            "Bateria: Restrição ativa (recomendado liberar no HyperOS)"
-        }
-    }
-
-    private fun refreshLogs() {
-        val events = ClickCamPrefs.getRecentEvents()
-        logText.text = if (events.isEmpty()) {
-            "Nenhum evento registrado ainda."
-        } else {
-            events.joinToString("\n")
-        }
-    }
-
-    private fun ensureNotificationPermissionAndStart() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                return
+            setTextColor(amberColor)
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.END
+            ).apply {
+                topMargin = dp(4)
+                marginEnd = dp(10)
             }
         }
-        ClickCamForegroundService.start(this)
-        refreshStatuses()
+        timerBtn.addView(timerIcon)
+        timerBtn.addView(timerBadge)
+
+        ratioBtn = TextView(this).apply {
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+            setOnClickListener {
+                val next = ClickCamPrefs.getAspectRatio(this@MainActivity).next()
+                ClickCamPrefs.setAspectRatio(this@MainActivity, next)
+                refreshTopBar()
+                updateViewfinderBounds()
+            }
+        }
+
+        drawerChevronBtn = createTopIconButton(R.drawable.ic_chevron_down) {
+            toggleTopDrawer()
+        }
+
+        watchStatusBtn = createTopIconButton(R.drawable.ic_watch) {
+            toggleTopDrawer()
+        }
+
+        topBar.addView(flashIconBtn)
+        topBar.addView(timerBtn)
+        topBar.addView(ratioBtn)
+        topBar.addView(drawerChevronBtn)
+        topBar.addView(watchStatusBtn)
+        rootLayout.addView(topBar)
+
+        // Collapsible Top Drawer (Grid, Shutter Sound, Bip 6 Status)
+        topDrawer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#141414"))
+            setPadding(dp(16), dp(10), dp(16), dp(12))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val drawerButtonsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        drawerGridBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(8) }
+            setOnClickListener {
+                val next = !ClickCamPrefs.isGridEnabled(this@MainActivity)
+                ClickCamPrefs.setGridEnabled(this@MainActivity, next)
+                refreshGridUi()
+                refreshDrawerUi()
+            }
+        }
+
+        drawerSoundBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
+            setOnClickListener {
+                val next = !ClickCamPrefs.isShutterSoundEnabled(this@MainActivity)
+                ClickCamPrefs.setShutterSoundEnabled(this@MainActivity, next)
+                refreshDrawerUi()
+            }
+        }
+
+        drawerButtonsRow.addView(drawerGridBtn)
+        drawerButtonsRow.addView(drawerSoundBtn)
+
+        drawerStatusText = TextView(this).apply {
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+        }
+
+        topDrawer.addView(drawerButtonsRow)
+        topDrawer.addView(drawerStatusText)
+        rootLayout.addView(topDrawer)
+
+        // 2. VIEWFINDER CONTAINER
+        viewfinderContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                post { updateViewfinderBounds() }
+            }
+        }
+
+        viewfinderFrame = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            )
+        }
+
+        val scaleDetector = ScaleGestureDetector(
+            this,
+            object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScale(detector: ScaleGestureDetector): Boolean {
+                    val cam = camera ?: return false
+                    val nextZoom = (currentZoomRatio * detector.scaleFactor)
+                        .coerceIn(minZoomRatio, maxZoomRatio)
+                    cam.cameraControl.setZoomRatio(nextZoom)
+                    currentZoomRatio = nextZoom
+                    refreshZoomCapsule()
+                    return true
+                }
+            }
+        )
+
+        previewView = PreviewView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            var pinchActive = false
+            setOnTouchListener { _, event ->
+                scaleDetector.onTouchEvent(event)
+                if (event.pointerCount > 1) {
+                    pinchActive = true
+                    return@setOnTouchListener true
+                }
+                if (event.action == MotionEvent.ACTION_UP) {
+                    if (pinchActive) {
+                        pinchActive = false
+                        return@setOnTouchListener true
+                    }
+                    val cam = camera ?: return@setOnTouchListener false
+                    focusRing.showAt(event.x, event.y)
+                    val point = meteringPointFactory.createPoint(event.x, event.y)
+                    val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF)
+                        .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                        .build()
+                    cam.cameraControl.startFocusAndMetering(action)
+                }
+                true
+            }
+        }
+        viewfinderFrame.addView(previewView)
+
+        gridOverlay = GridOverlayView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            visibility = View.GONE
+        }
+        viewfinderFrame.addView(gridOverlay)
+
+        focusRing = FocusRingView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        viewfinderFrame.addView(focusRing)
+
+        flashOverlay = View(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(Color.WHITE)
+            alpha = 0f
+            visibility = View.GONE
+        }
+        viewfinderFrame.addView(flashOverlay)
+
+        countdownOverlayText = TextView(this).apply {
+            textSize = 84f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setShadowLayer(12f, 0f, 4f, Color.BLACK)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        }
+        viewfinderFrame.addView(countdownOverlayText)
+
+        recordingTimerPill = TextView(this).apply {
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillDrawable(Color.parseColor("#CCFF3B30"), 16)
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply { topMargin = dp(14) }
+        }
+        viewfinderFrame.addView(recordingTimerPill)
+
+        // Floating bottom overlay inside viewfinder (EV slider + [EV] [0.6 1x 2] [Grid])
+        val viewfinderBottomOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(14), 0, dp(14), dp(14))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            )
+        }
+
+        evBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = pillDrawable(Color.parseColor("#AA000000"), 20)
+            setPadding(dp(14), dp(4), dp(14), dp(4))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        evValueText = TextView(this).apply {
+            text = "EV 0"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(amberColor)
+            layoutParams = LinearLayout.LayoutParams(dp(56), LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+        evSlider = Slider(this).apply {
+            valueFrom = -4f
+            valueTo = 4f
+            stepSize = 1f
+            value = 0f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            addOnChangeListener { _, value, fromUser ->
+                val idx = value.roundToInt()
+                evValueText.text = if (idx > 0) "EV +$idx" else "EV $idx"
+                if (fromUser) {
+                    camera?.cameraControl?.setExposureCompensationIndex(idx)
+                    refreshFloatingButtons()
+                }
+            }
+        }
+        evBar.addView(evValueText)
+        evBar.addView(evSlider)
+        viewfinderBottomOverlay.addView(evBar)
+
+        val floatingControlsRow = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(42)
+            )
+        }
+
+        exposureBtn = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_exposure)
+            background = circleDrawable(pillDarkBg)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(9), dp(9), dp(9), dp(9))
+            layoutParams = FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL)
+            setOnClickListener {
+                evExpanded = !evExpanded
+                evBar.visibility = if (evExpanded) View.VISIBLE else View.GONE
+                refreshFloatingButtons()
+            }
+        }
+
+        zoomCapsule = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = pillDrawable(pillDarkBg, 20)
+            setPadding(dp(4), dp(3), dp(4), dp(3))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                dp(38),
+                Gravity.CENTER
+            )
+        }
+
+        quickGridBtn = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_grid)
+            background = circleDrawable(pillDarkBg)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(9), dp(9), dp(9), dp(9))
+            layoutParams = FrameLayout.LayoutParams(dp(40), dp(40), Gravity.END or Gravity.CENTER_VERTICAL)
+            setOnClickListener {
+                val next = !ClickCamPrefs.isGridEnabled(this@MainActivity)
+                ClickCamPrefs.setGridEnabled(this@MainActivity, next)
+                refreshGridUi()
+                refreshDrawerUi()
+            }
+        }
+
+        floatingControlsRow.addView(exposureBtn)
+        floatingControlsRow.addView(zoomCapsule)
+        floatingControlsRow.addView(quickGridBtn)
+        viewfinderBottomOverlay.addView(floatingControlsRow)
+        viewfinderFrame.addView(viewfinderBottomOverlay)
+
+        viewfinderContainer.addView(viewfinderFrame)
+        rootLayout.addView(viewfinderContainer)
+
+        // 3. BOTTOM DECK (Mode strip + Shutter row)
+        bottomDeck = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setBackgroundColor(Color.BLACK)
+            setPadding(dp(20), dp(10), dp(20), dp(18))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val modeStrip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(18) }
+        }
+
+        val (vTab, vInd, vTxt) = createModeTab("Vídeo") { switchCaptureMode(CaptureMode.VIDEO) }
+        videoModeTab = vTab
+        videoModeIndicator = vInd
+        videoModeText = vTxt
+
+        val (pTab, pInd, pTxt) = createModeTab("Foto") { switchCaptureMode(CaptureMode.PHOTO) }
+        photoModeTab = pTab
+        photoModeIndicator = pInd
+        photoModeText = pTxt
+
+        modeStrip.addView(videoModeTab)
+        modeStrip.addView(photoModeTab)
+        bottomDeck.addView(modeStrip)
+
+        val shutterRow = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(80)
+            )
+        }
+
+        thumbnailView = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(Color.parseColor("#1C1C1E"))
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
+                }
+            }
+            clipToOutline = true
+            layoutParams = FrameLayout.LayoutParams(dp(50), dp(50), Gravity.START or Gravity.CENTER_VERTICAL).apply {
+                marginStart = dp(10)
+            }
+            setOnClickListener { openLastMedia() }
+        }
+
+        val shutterRingBg = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(3), Color.WHITE)
+        }
+        shutterOuter = FrameLayout(this).apply {
+            background = shutterRingBg
+            layoutParams = FrameLayout.LayoutParams(dp(76), dp(76), Gravity.CENTER)
+            setOnClickListener { onPhoneShutterClicked() }
+        }
+        shutterInner = View(this).apply {
+            layoutParams = FrameLayout.LayoutParams(dp(62), dp(62), Gravity.CENTER)
+        }
+        shutterCountdownLabel = TextView(this).apply {
+            textSize = 22f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.BLACK)
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        }
+        shutterOuter.addView(shutterInner)
+        shutterOuter.addView(shutterCountdownLabel)
+
+        flipBtn = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_flip_camera)
+            background = circleDrawable(Color.parseColor("#262628"))
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = FrameLayout.LayoutParams(dp(50), dp(50), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                marginEnd = dp(10)
+            }
+            setOnClickListener {
+                animate().cancel()
+                animate().rotationBy(180f).setDuration(250L).start()
+                toggleLens()
+            }
+        }
+
+        shutterRow.addView(thumbnailView)
+        shutterRow.addView(shutterOuter)
+        shutterRow.addView(flipBtn)
+        bottomDeck.addView(shutterRow)
+        rootLayout.addView(bottomDeck)
+
+        outerFrame.addView(rootLayout)
+
+        // Camera permission overlay
+        permissionOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#F0000000"))
+            setPadding(dp(28), dp(28), dp(28), dp(28))
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val permTitle = TextView(this).apply {
+            text = "Permissão de Câmera"
+            textSize = 22f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(10))
+        }
+        permissionMessage = TextView(this).apply {
+            text = "O ClickCam usa a câmera oficial (CameraX) para que o seu Amazfit Bip 6 dispare fotos e vídeos com segurança."
+            textSize = 15f
+            setTextColor(Color.parseColor("#CCCCCC"))
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(20))
+        }
+        permissionActionBtn = MaterialButton(this).apply {
+            text = "Permitir Câmera"
+            setOnClickListener {
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }
+        }
+        permissionOverlay.addView(permTitle)
+        permissionOverlay.addView(permissionMessage)
+        permissionOverlay.addView(permissionActionBtn)
+        outerFrame.addView(permissionOverlay)
+
+        ViewCompat.setOnApplyWindowInsetsListener(outerFrame) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            topBar.setPadding(dp(8), dp(6) + bars.top, dp(8), dp(6))
+            bottomDeck.setPadding(dp(20), dp(10), dp(20), dp(14) + bars.bottom)
+            insets
+        }
+
+        return outerFrame
     }
 
-    private fun requestIgnoreBatteryOptimizations() {
-        try {
-            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                data = Uri.parse("package:$packageName")
+    private fun createTopIconButton(drawableRes: Int, onClick: () -> Unit): ImageButton =
+        ImageButton(this).apply {
+            setImageResource(drawableRes)
+            setBackgroundColor(Color.TRANSPARENT)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+            setOnClickListener { onClick() }
+        }
+
+    private fun createModeTab(label: String, onClick: () -> Unit): Triple<LinearLayout, View, TextView> {
+        val tab = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            minimumWidth = dp(76)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            setPadding(dp(18), dp(4), dp(18), dp(4))
+            setOnClickListener { onClick() }
+        }
+        val indicator = View(this).apply {
+            setBackgroundColor(amberColor)
+            layoutParams = LinearLayout.LayoutParams(dp(18), dp(3)).apply {
+                bottomMargin = dp(5)
             }
-            startActivity(intent)
-        } catch (_: Exception) {
-            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+        val text = TextView(this).apply {
+            this.text = label
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            isSingleLine = true
+            maxLines = 1
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        tab.addView(indicator)
+        tab.addView(text)
+        return Triple(tab, indicator, text)
+    }
+
+    private fun updateViewfinderBounds() {
+        val cw = viewfinderContainer.width
+        val ch = viewfinderContainer.height
+        if (cw <= 0 || ch <= 0) return
+
+        val ratio = ClickCamPrefs.getAspectRatio(this)
+        val targetHeight = when (ratio) {
+            AspectRatioMode.RATIO_4_3 -> (cw * 4f / 3f).roundToInt().coerceAtMost(ch)
+            AspectRatioMode.RATIO_16_9 -> (cw * 16f / 9f).roundToInt().coerceAtMost(ch)
+            AspectRatioMode.FULL -> ch
+        }
+
+        val lp = viewfinderFrame.layoutParams as FrameLayout.LayoutParams
+        if (lp.width != cw || lp.height != targetHeight) {
+            lp.width = cw
+            lp.height = targetHeight
+            lp.gravity = Gravity.CENTER
+            viewfinderFrame.layoutParams = lp
         }
     }
 
-    private fun runSelfTest() {
-        val service = ShutterAccessibilityService.instance
-        if (service == null) {
-            Toast.makeText(this, "Ative a Acessibilidade primeiro!", Toast.LENGTH_LONG).show()
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    private fun toggleTopDrawer() {
+        drawerExpanded = !drawerExpanded
+        topDrawer.visibility = if (drawerExpanded) View.VISIBLE else View.GONE
+        drawerChevronBtn.setImageResource(
+            if (drawerExpanded) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down
+        )
+        refreshDrawerUi()
+    }
+
+    private fun showPermissionOverlay(permanentlyDenied: Boolean) {
+        permissionOverlay.visibility = View.VISIBLE
+        if (permanentlyDenied) {
+            permissionMessage.text =
+                "A permissão de câmera foi negada. Abra as Configurações do app e ative Câmera para usar o ClickCam."
+            permissionActionBtn.text = "Abrir Configurações"
+            permissionActionBtn.setOnClickListener {
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", packageName, null)
+                }
+                startActivity(intent)
+            }
+        } else {
+            permissionMessage.text =
+                "O ClickCam usa a câmera oficial (CameraX) para que o seu Amazfit Bip 6 dispare fotos e vídeos com segurança."
+            permissionActionBtn.text = "Permitir Câmera"
+            permissionActionBtn.setOnClickListener {
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }
+        }
+    }
+
+    private fun hasCameraPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun hasAudioPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun startCamera() {
+        val future = ProcessCameraProvider.getInstance(this)
+        future.addListener({
+            try {
+                cameraProvider = future.get()
+                bindCameraUseCases()
+            } catch (e: Exception) {
+                cameraBound = false
+                refreshAllUi()
+                Toast.makeText(this, "Erro ao abrir câmera: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun bindCameraUseCases() {
+        val provider = cameraProvider ?: return
+        val lens = ClickCamPrefs.getLens(this)
+        val mode = ClickCamPrefs.getCaptureMode(this)
+        val selector = if (lens == CameraLens.FRONT) {
+            CameraSelector.DEFAULT_FRONT_CAMERA
+        } else {
+            CameraSelector.DEFAULT_BACK_CAMERA
+        }
+
+        val preview = Preview.Builder().build().also {
+            it.surfaceProvider = previewView.surfaceProvider
+        }
+
+        provider.unbindAll()
+        if (mode == CaptureMode.VIDEO) {
+            val recorder = Recorder.Builder()
+                .setQualitySelector(QualitySelector.from(Quality.HD))
+                .build()
+            val vc = VideoCapture.withOutput(recorder).apply {
+                targetRotation = currentTargetRotation
+            }
+            videoCapture = vc
+            imageCapture = null
+            camera = provider.bindToLifecycle(this, selector, preview, vc)
+        } else {
+            val ic = ImageCapture.Builder()
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .setTargetRotation(currentTargetRotation)
+                .setFlashMode(toCameraXFlash(ClickCamPrefs.getFlash(this)))
+                .build()
+            imageCapture = ic
+            videoCapture = null
+            camera = provider.bindToLifecycle(this, selector, preview, ic)
+        }
+
+        cameraBound = true
+        syncCameraCapabilities()
+        applyFlashSetting(ClickCamPrefs.getFlash(this))
+        refreshAllUi()
+    }
+
+    private fun syncCameraCapabilities() {
+        val cam = camera ?: return
+        val zoomState = cam.cameraInfo.zoomState.value
+        if (zoomState != null) {
+            minZoomRatio = zoomState.minZoomRatio
+            maxZoomRatio = zoomState.maxZoomRatio
+            currentZoomRatio = zoomState.zoomRatio
+            zoomPresets = ZoomPresetHelper.availablePresets(minZoomRatio, maxZoomRatio)
+        } else {
+            minZoomRatio = 1.0f
+            maxZoomRatio = 4.0f
+            currentZoomRatio = 1.0f
+            zoomPresets = listOf(1.0f)
+        }
+
+        val expState = cam.cameraInfo.exposureState
+        if (expState.isExposureCompensationSupported) {
+            val range = expState.exposureCompensationRange
+            evSlider.valueFrom = range.lower.toFloat()
+            evSlider.valueTo = range.upper.toFloat()
+            evSlider.value = expState.exposureCompensationIndex.toFloat()
+                .coerceIn(range.lower.toFloat(), range.upper.toFloat())
+            exposureBtn.visibility = View.VISIBLE
+        } else {
+            exposureBtn.visibility = View.INVISIBLE
+            evBar.visibility = View.GONE
+            evExpanded = false
+        }
+    }
+
+    private fun toCameraXFlash(flash: FlashSetting): Int = when (flash) {
+        FlashSetting.OFF -> ImageCapture.FLASH_MODE_OFF
+        FlashSetting.AUTO -> ImageCapture.FLASH_MODE_AUTO
+        FlashSetting.ON -> ImageCapture.FLASH_MODE_ON
+        FlashSetting.TORCH -> ImageCapture.FLASH_MODE_OFF
+    }
+
+    private fun applyFlashSetting(flash: FlashSetting) {
+        imageCapture?.flashMode = toCameraXFlash(flash)
+        val cam = camera ?: return
+        if (cam.cameraInfo.hasFlashUnit()) {
+            cam.cameraControl.enableTorch(flash == FlashSetting.TORCH)
+        }
+    }
+
+    private fun switchCaptureMode(targetMode: CaptureMode) {
+        if (ClickCamPrefs.getCaptureMode(this) == targetMode) return
+        if (activeRecording != null) {
+            stopVideoRecording()
+        }
+        cancelPhoneTimer()
+        ClickCamPrefs.setCaptureMode(this, targetMode)
+        if (hasCameraPermission() && cameraProvider != null) {
+            bindCameraUseCases()
+        } else {
+            refreshAllUi()
+        }
+    }
+
+    private fun toggleLens(): String {
+        if (activeRecording != null) {
+            stopVideoRecording()
+        }
+        cancelPhoneTimer()
+        val next = ClickCamPrefs.getLens(this).toggle()
+        ClickCamPrefs.setLens(this, next)
+        if (hasCameraPermission() && cameraProvider != null) {
+            mainHandler.post {
+                try {
+                    bindCameraUseCases()
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Lente indisponível: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        refreshAllUi()
+        return next.wireValue
+    }
+
+    private fun onPhoneShutterClicked() {
+        if (phoneTimerRemaining > 0) {
+            cancelPhoneTimer()
             return
         }
 
-        val cameraIntent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-        try {
-            startActivity(cameraIntent)
-        } catch (_: Exception) {
-            Toast.makeText(this, "Abra o app de câmera manualmente em 4s", Toast.LENGTH_LONG).show()
+        val mode = ClickCamPrefs.getCaptureMode(this)
+        if (mode == CaptureMode.VIDEO) {
+            if (activeRecording == null && !hasAudioPermission()) {
+                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                return
+            }
+            toggleVideoRecordingAsync { res ->
+                if (!res.ok) {
+                    Toast.makeText(this, res.detail, Toast.LENGTH_SHORT).show()
+                }
+            }
+            return
         }
 
-        ClickCamPrefs.appendEvent("Teste agendado para 4s...")
-        mainHandler.postDelayed({
-            val mode = ClickCamPrefs.getTriggerMode(this)
-            val x = ClickCamPrefs.getTapXPercent(this)
-            val y = ClickCamPrefs.getTapYPercent(this)
-            val result = ShutterAccessibilityService.instance?.triggerShutter(mode, x, y)
-            ClickCamPrefs.appendEvent(
-                if (result?.ok == true) "Teste OK (${result.method})" else "Teste falhou"
-            )
-        }, 4000L)
+        val timer = ClickCamPrefs.getPhoneTimer(this)
+        if (timer == PhoneTimer.OFF) {
+            capturePhotoAsync { res ->
+                if (!res.ok) {
+                    Toast.makeText(this, res.detail, Toast.LENGTH_SHORT).show()
+                }
+            }
+        } else {
+            startPhoneCountdown(timer.seconds)
+        }
     }
+
+    private fun startPhoneCountdown(seconds: Int) {
+        phoneTimerRemaining = seconds
+        countdownOverlayText.text = seconds.toString()
+        countdownOverlayText.visibility = View.VISIBLE
+        shutterCountdownLabel.text = "✕"
+        shutterCountdownLabel.visibility = View.VISIBLE
+
+        val tick = object : Runnable {
+            override fun run() {
+                phoneTimerRemaining -= 1
+                if (phoneTimerRemaining <= 0) {
+                    countdownOverlayText.visibility = View.GONE
+                    shutterCountdownLabel.visibility = View.GONE
+                    phoneTimerRunnable = null
+                    capturePhotoAsync { res ->
+                        if (!res.ok) {
+                            Toast.makeText(this@MainActivity, res.detail, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } else {
+                    countdownOverlayText.text = phoneTimerRemaining.toString()
+                    mainHandler.postDelayed(this, 1000L)
+                }
+            }
+        }
+        phoneTimerRunnable = tick
+        mainHandler.postDelayed(tick, 1000L)
+    }
+
+    private fun cancelPhoneTimer() {
+        phoneTimerRunnable?.let { mainHandler.removeCallbacks(it) }
+        phoneTimerRunnable = null
+        phoneTimerRemaining = 0
+        countdownOverlayText.visibility = View.GONE
+        shutterCountdownLabel.visibility = View.GONE
+    }
+
+    private fun startLocalServer() {
+        if (httpServer?.isRunning() == true) return
+        val port = ClickCamPrefs.getPort(this)
+        val server = LocalHttpServer(
+            port = port,
+            isCameraReady = {
+                hasCameraPermission() && cameraBound && (imageCapture != null || videoCapture != null)
+            },
+            getLens = { ClickCamPrefs.getLens(this).wireValue },
+            getFlash = { ClickCamPrefs.getFlash(this).wireValue },
+            getMode = { ClickCamPrefs.getCaptureMode(this).wireValue },
+            isRecording = { activeRecording != null },
+            onShutterRequest = { triggerRemoteShutterSync() },
+            onSwitchLensRequest = { toggleLens() }
+        )
+        try {
+            server.start()
+            httpServer = server
+            refreshTopBar()
+            refreshDrawerUi()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Erro na porta $port: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun stopLocalServer() {
+        httpServer?.stop()
+        httpServer = null
+    }
+
+    private fun triggerRemoteShutterSync(): CaptureResult {
+        val latch = CountDownLatch(1)
+        var outcome = CaptureResult(false, "timeout", "Tempo esgotado ao capturar")
+        mainHandler.post {
+            if (ClickCamPrefs.getCaptureMode(this) == CaptureMode.VIDEO) {
+                toggleVideoRecordingAsync { result ->
+                    outcome = result
+                    latch.countDown()
+                }
+            } else {
+                capturePhotoAsync { result ->
+                    outcome = result
+                    latch.countDown()
+                }
+            }
+        }
+        latch.await(8, TimeUnit.SECONDS)
+        return outcome
+    }
+
+    private fun capturePhotoAsync(onResult: (CaptureResult) -> Unit) {
+        val capture = imageCapture
+        if (!hasCameraPermission() || !cameraBound || capture == null) {
+            onResult(CaptureResult(false, "camera_not_ready", "Câmera ainda não está pronta"))
+            return
+        }
+
+        val displayName = CameraConfig.buildPhotoDisplayName()
+        val contentValues = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, CameraConfig.MEDIA_RELATIVE_PATH)
+            }
+        }
+
+        val outputOptions = ImageCapture.OutputFileOptions.Builder(
+            contentResolver,
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            contentValues
+        ).build()
+
+        playShutterEffect()
+
+        capture.takePicture(
+            outputOptions,
+            ContextCompat.getMainExecutor(this),
+            object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    val savedUri = outputFileResults.savedUri?.toString()
+                    ClickCamPrefs.setLastSavedMedia(this@MainActivity, savedUri, "image/jpeg")
+                    loadLatestMediaThumbnail()
+                    ClickCamPrefs.appendEvent("Foto salva ($displayName)")
+                    onResult(
+                        CaptureResult(
+                            ok = true,
+                            method = "camerax",
+                            detail = "Foto salva na Galeria",
+                            savedUri = savedUri
+                        )
+                    )
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    val msg = exception.message ?: "Erro desconhecido"
+                    ClickCamPrefs.appendEvent("Erro CameraX: $msg")
+                    onResult(
+                        CaptureResult(
+                            ok = false,
+                            method = "camerax_error",
+                            detail = msg
+                        )
+                    )
+                }
+            }
+        )
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun toggleVideoRecordingAsync(onResult: (CaptureResult) -> Unit) {
+        val current = activeRecording
+        if (current != null) {
+            stopVideoRecording()
+            onResult(
+                CaptureResult(
+                    ok = true,
+                    method = "camerax_video_stop",
+                    detail = "Gravação finalizada",
+                    savedUri = ClickCamPrefs.getLastSavedUri(this),
+                    recording = false
+                )
+            )
+            return
+        }
+
+        val vc = videoCapture
+        if (!hasCameraPermission() || !cameraBound || vc == null) {
+            onResult(CaptureResult(false, "camera_not_ready", "Modo vídeo ainda não está pronto"))
+            return
+        }
+
+        val displayName = CameraConfig.buildVideoDisplayName()
+        val contentValues = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Video.Media.RELATIVE_PATH, CameraConfig.MEDIA_RELATIVE_PATH)
+            }
+        }
+        val outputOptions = MediaStoreOutputOptions.Builder(
+            contentResolver,
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        ).setContentValues(contentValues).build()
+
+        var pending = vc.output.prepareRecording(this, outputOptions)
+        if (hasAudioPermission()) {
+            pending = pending.withAudioEnabled()
+        }
+
+        activeRecording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
+            when (event) {
+                is VideoRecordEvent.Start -> {
+                    startRecordingTimer()
+                    refreshShutterButton()
+                }
+                is VideoRecordEvent.Finalize -> {
+                    stopRecordingTimer()
+                    activeRecording = null
+                    refreshShutterButton()
+                    if (!event.hasError()) {
+                        val uriStr = event.outputResults.outputUri.toString()
+                        ClickCamPrefs.setLastSavedMedia(this, uriStr, "video/mp4")
+                        loadLatestMediaThumbnail()
+                        Toast.makeText(this, "Vídeo salvo!", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this, "Erro no vídeo: ${event.error}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+
+        onResult(
+            CaptureResult(
+                ok = true,
+                method = "camerax_video_start",
+                detail = "Gravando vídeo",
+                recording = true
+            )
+        )
+    }
+
+    private fun stopVideoRecording() {
+        try {
+            activeRecording?.stop()
+        } catch (_: Exception) {}
+        activeRecording = null
+        stopRecordingTimer()
+        refreshShutterButton()
+    }
+
+    private fun startRecordingTimer() {
+        recordingStartMs = System.currentTimeMillis()
+        recordingTimerPill.text = "● 00:00"
+        recordingTimerPill.visibility = View.VISIBLE
+        val tick = object : Runnable {
+            override fun run() {
+                val elapsedSec = ((System.currentTimeMillis() - recordingStartMs) / 1000L).toInt()
+                val min = elapsedSec / 60
+                val sec = elapsedSec % 60
+                recordingTimerPill.text = String.format(Locale.US, "● %02d:%02d", min, sec)
+                mainHandler.postDelayed(this, 500L)
+            }
+        }
+        recordingTickRunnable = tick
+        mainHandler.postDelayed(tick, 500L)
+    }
+
+    private fun stopRecordingTimer() {
+        recordingTickRunnable?.let { mainHandler.removeCallbacks(it) }
+        recordingTickRunnable = null
+        recordingTimerPill.visibility = View.GONE
+    }
+
+    private fun playShutterEffect() {
+        if (ClickCamPrefs.isShutterSoundEnabled(this)) {
+            try {
+                shutterSound?.play(MediaActionSound.SHUTTER_CLICK)
+            } catch (_: Exception) {}
+        }
+
+        flashOverlay.visibility = View.VISIBLE
+        flashOverlay.alpha = 0.85f
+        flashOverlay.animate()
+            .alpha(0f)
+            .setDuration(180L)
+            .withEndAction { flashOverlay.visibility = View.GONE }
+            .start()
+    }
+
+    private fun loadLatestMediaThumbnail() {
+        ioExecutor.execute {
+            val savedUriStr = ClickCamPrefs.getLastSavedUri(this)
+            var targetUri: Uri? = savedUriStr?.let { Uri.parse(it) }
+            var mime = ClickCamPrefs.getLastSavedMime(this)
+
+            if (targetUri == null) {
+                val found = queryLatestClickCamImage()
+                if (found != null) {
+                    targetUri = found.first
+                    mime = found.second
+                    ClickCamPrefs.setLastSavedMedia(this, targetUri.toString(), mime)
+                }
+            }
+
+            val bmp: Bitmap? = targetUri?.let { uri ->
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        contentResolver.loadThumbnail(uri, Size(160, 160), null)
+                    } else {
+                        contentResolver.openInputStream(uri)?.use { stream ->
+                            BitmapFactory.decodeStream(stream)
+                        }
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+            }
+
+            mainHandler.post {
+                if (bmp != null) {
+                    thumbnailView.setImageBitmap(bmp)
+                } else {
+                    thumbnailView.setImageDrawable(null)
+                }
+            }
+        }
+    }
+
+    private fun queryLatestClickCamImage(): Pair<Uri, String>? {
+        return try {
+            val projection = arrayOf(
+                MediaStore.Images.Media._ID,
+                MediaStore.Images.Media.MIME_TYPE
+            )
+            val sort = "${MediaStore.Images.Media.DATE_ADDED} DESC"
+            contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                null,
+                null,
+                sort
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val id = cursor.getLong(0)
+                    val mime = cursor.getString(1) ?: "image/jpeg"
+                    val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+                    Pair(uri, mime)
+                } else {
+                    null
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun openLastMedia() {
+        val lastUri = ClickCamPrefs.getLastSavedUri(this)
+        val mime = ClickCamPrefs.getLastSavedMime(this)
+        val intent = if (!lastUri.isNullOrBlank()) {
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(Uri.parse(lastUri), mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } else {
+            Intent(Intent.ACTION_VIEW, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Nenhum app de galeria disponível", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun refreshAllUi() {
+        mainHandler.post {
+            refreshTopBar()
+            refreshDrawerUi()
+            refreshGridUi()
+            refreshFloatingButtons()
+            refreshZoomCapsule()
+            refreshModeStrip()
+            refreshShutterButton()
+        }
+    }
+
+    private fun refreshTopBar() {
+        val flash = ClickCamPrefs.getFlash(this)
+        val flashIconRes = when (flash) {
+            FlashSetting.OFF -> R.drawable.ic_flash_off
+            FlashSetting.AUTO -> R.drawable.ic_flash_auto
+            FlashSetting.ON -> R.drawable.ic_flash_on
+            FlashSetting.TORCH -> R.drawable.ic_flash_torch
+        }
+        flashIconBtn.setImageResource(flashIconRes)
+        flashIconBtn.setColorFilter(if (flash == FlashSetting.OFF) Color.WHITE else amberColor)
+
+        val timer = ClickCamPrefs.getPhoneTimer(this)
+        if (timer == PhoneTimer.OFF) {
+            timerIcon.setColorFilter(Color.WHITE)
+            timerBadge.visibility = View.GONE
+        } else {
+            timerIcon.setColorFilter(amberColor)
+            timerBadge.text = "${timer.seconds}s"
+            timerBadge.visibility = View.VISIBLE
+        }
+
+        val ratio = ClickCamPrefs.getAspectRatio(this)
+        ratioBtn.text = ratio.label
+        ratioBtn.setTextColor(if (ratio == AspectRatioMode.RATIO_4_3) Color.WHITE else amberColor)
+
+        val ready = hasCameraPermission() && cameraBound && httpServer?.isRunning() == true
+        watchStatusBtn.setColorFilter(if (ready) greenColor else orangeColor)
+    }
+
+    private fun refreshDrawerUi() {
+        val gridOn = ClickCamPrefs.isGridEnabled(this)
+        drawerGridBtn.text = if (gridOn) "Grade: ON" else "Grade: OFF"
+        drawerGridBtn.setTextColor(if (gridOn) amberColor else Color.WHITE)
+
+        val soundOn = ClickCamPrefs.isShutterSoundEnabled(this)
+        drawerSoundBtn.text = if (soundOn) "Som: ON" else "Som: OFF"
+        drawerSoundBtn.setTextColor(if (soundOn) amberColor else Color.WHITE)
+
+        val ready = hasCameraPermission() && cameraBound && httpServer?.isRunning() == true
+        val port = ClickCamPrefs.getPort(this)
+        drawerStatusText.text = if (ready) {
+            "● Amazfit Bip 6 pronto (127.0.0.1:$port)"
+        } else {
+            "○ Aguardando câmera ou serviço local"
+        }
+        drawerStatusText.setTextColor(if (ready) greenColor else orangeColor)
+    }
+
+    private fun refreshGridUi() {
+        val gridOn = ClickCamPrefs.isGridEnabled(this)
+        gridOverlay.visibility = if (gridOn) View.VISIBLE else View.GONE
+        quickGridBtn.setColorFilter(if (gridOn) amberColor else Color.WHITE)
+    }
+
+    private fun refreshFloatingButtons() {
+        val evNonZero = evSlider.value.roundToInt() != 0
+        exposureBtn.setColorFilter(if (evExpanded || evNonZero) amberColor else Color.WHITE)
+    }
+
+    private fun refreshZoomCapsule() {
+        zoomCapsule.removeAllViews()
+        val presets = zoomPresets
+        val closestPreset = presets.minByOrNull { abs(it - currentZoomRatio) } ?: 1.0f
+
+        presets.forEach { preset ->
+            val isSelected = abs(preset - closestPreset) < 0.01f
+            val displayZoom = if (isSelected && abs(currentZoomRatio - preset) >= 0.15f) {
+                currentZoomRatio
+            } else {
+                preset
+            }
+
+            val chip = TextView(this).apply {
+                text = ZoomPresetHelper.formatZoomLabel(displayZoom, isSelected)
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setTextColor(if (isSelected) amberColor else Color.WHITE)
+                background = if (isSelected) circleDrawable(Color.parseColor("#55000000")) else null
+                layoutParams = LinearLayout.LayoutParams(dp(34), dp(32)).apply {
+                    marginStart = dp(2)
+                    marginEnd = dp(2)
+                }
+                setOnClickListener {
+                    camera?.cameraControl?.setZoomRatio(preset.coerceIn(minZoomRatio, maxZoomRatio))
+                    currentZoomRatio = preset.coerceIn(minZoomRatio, maxZoomRatio)
+                    refreshZoomCapsule()
+                }
+            }
+            zoomCapsule.addView(chip)
+        }
+    }
+
+    private fun refreshModeStrip() {
+        val mode = ClickCamPrefs.getCaptureMode(this)
+        val isPhoto = mode == CaptureMode.PHOTO
+
+        photoModeIndicator.visibility = if (isPhoto) View.VISIBLE else View.INVISIBLE
+        photoModeText.setTextColor(if (isPhoto) amberColor else Color.parseColor("#D1D1D6"))
+
+        videoModeIndicator.visibility = if (!isPhoto) View.VISIBLE else View.INVISIBLE
+        videoModeText.setTextColor(if (!isPhoto) amberColor else Color.parseColor("#D1D1D6"))
+    }
+
+    private fun refreshShutterButton() {
+        val mode = ClickCamPrefs.getCaptureMode(this)
+        val lp = shutterInner.layoutParams as FrameLayout.LayoutParams
+
+        if (mode == CaptureMode.VIDEO) {
+            if (activeRecording != null) {
+                lp.width = dp(28)
+                lp.height = dp(28)
+                shutterInner.layoutParams = lp
+                shutterInner.background = pillDrawable(redColor, 7)
+            } else {
+                lp.width = dp(60)
+                lp.height = dp(60)
+                shutterInner.layoutParams = lp
+                shutterInner.background = circleDrawable(redColor)
+            }
+        } else {
+            lp.width = dp(62)
+            lp.height = dp(62)
+            shutterInner.layoutParams = lp
+            shutterInner.background = circleDrawable(Color.WHITE)
+        }
+    }
+
+    private fun setupOrientationListener() {
+        orientationListener = object : OrientationEventListener(this, SensorManager.SENSOR_DELAY_NORMAL) {
+            override fun onOrientationChanged(orientation: Int) {
+                val steps = OrientationHelper.toRotationSteps(orientation) ?: return
+                if (steps == currentRotationSteps) return
+                currentRotationSteps = steps
+
+                val surfaceRot = when (steps) {
+                    90 -> Surface.ROTATION_90
+                    180 -> Surface.ROTATION_180
+                    270 -> Surface.ROTATION_270
+                    else -> Surface.ROTATION_0
+                }
+                currentTargetRotation = surfaceRot
+                imageCapture?.targetRotation = surfaceRot
+                videoCapture?.targetRotation = surfaceRot
+
+                val iconAngle = OrientationHelper.toIconRotationDegrees(steps)
+                listOf(
+                    flashIconBtn,
+                    timerBtn,
+                    ratioBtn,
+                    watchStatusBtn,
+                    exposureBtn,
+                    quickGridBtn,
+                    thumbnailView,
+                    flipBtn
+                ).forEach { view ->
+                    view.animate().rotation(iconAngle).setDuration(200L).start()
+                }
+            }
+        }
+    }
+
+    private fun circleDrawable(color: Int): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
+        }
+
+    private fun pillDrawable(color: Int, radiusDp: Int): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(radiusDp).toFloat()
+            setColor(color)
+        }
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()

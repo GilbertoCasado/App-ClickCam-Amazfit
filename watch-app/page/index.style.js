@@ -47,25 +47,25 @@ export const STATUS_BADGE_STYLE = {
 }
 
 export const SHUTTER_BUTTON_STYLE = {
-  x: 105,
-  y: 74,
-  w: 180,
-  h: 180,
-  radius: 90,
+  x: 90,
+  y: 72,
+  w: 210,
+  h: 210,
+  radius: 105,
   normal_color: COLORS.primary,
   press_color: COLORS.primaryPress,
   color: COLORS.textPrimary,
-  text_size: 40,
+  text_size: 44,
   text: 'FOTO'
 }
 
 export const CANCEL_HINT_STYLE = {
   x: 24,
-  y: 256,
+  y: 288,
   w: 342,
-  h: 24,
+  h: 26,
   color: COLORS.textSecondary,
-  text_size: 18,
+  text_size: 19,
   align_h: align.CENTER_H,
   align_v: align.CENTER_V,
   text_style: text_style.NONE,
@@ -75,69 +75,30 @@ export const CANCEL_HINT_STYLE = {
 export const PRESET_VALUES = [0, 3, 5, 10]
 
 export function getPresetButtonStyle(index, label) {
-  const gap = 10
-  const startX = 20
-  const btnW = 80
+  const gap = 8
+  const startX = 15
+  const btnW = 84
   return {
     x: startX + index * (btnW + gap),
-    y: 284,
+    y: 322,
     w: btnW,
-    h: 50,
-    radius: 14,
+    h: 74,
+    radius: 18,
     normal_color: COLORS.surface,
     press_color: 0x2c2c2e,
     color: COLORS.textPrimary,
-    text_size: 22,
+    text_size: 26,
     text: label
   }
 }
 
-export const MINUS_BUTTON_STYLE = {
-  x: 20,
-  y: 348,
-  w: 84,
-  h: 56,
-  radius: 16,
-  normal_color: COLORS.surface,
-  press_color: 0x2c2c2e,
-  color: COLORS.textPrimary,
-  text_size: 32,
-  text: '−'
-}
-
-export const DELAY_LABEL_STYLE = {
-  x: 110,
-  y: 348,
-  w: 170,
-  h: 56,
-  color: COLORS.textPrimary,
-  text_size: 24,
-  align_h: align.CENTER_H,
-  align_v: align.CENTER_V,
-  text_style: text_style.NONE,
-  text: 'Instantâneo'
-}
-
-export const PLUS_BUTTON_STYLE = {
-  x: 286,
-  y: 348,
-  w: 84,
-  h: 56,
-  radius: 16,
-  normal_color: COLORS.surface,
-  press_color: 0x2c2c2e,
-  color: COLORS.textPrimary,
-  text_size: 32,
-  text: '+'
-}
-
 export const FOOTER_STYLE = {
   x: 20,
-  y: 412,
+  y: 406,
   w: 350,
-  h: 28,
+  h: 30,
   color: COLORS.textSecondary,
-  text_size: 18,
+  text_size: 20,
   align_h: align.CENTER_H,
   align_v: align.CENTER_V,
   text_style: text_style.NONE,

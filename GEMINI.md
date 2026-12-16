@@ -1,6 +1,6 @@
-# ClickCam — Amazfit Bip 6 + Android Companion
+# ClickCam — Amazfit Bip 6 + Android Companion (v1.2.0)
 
-Projeto de uso pessoal para disparar a câmera nativa de smartphones Android (**Poco X8 Pro / HyperOS**) remotamente a partir do smartwatch **Amazfit Bip 6** (Zepp OS 5.0), com suporte a disparo instantâneo (`0s`) e timer configurável (`0s`–`30s`, com presets `0s`, `3s`, `5s`, `10s`).
+Projeto para disparar fotos e vídeos na câmera do smartphone Android (**Poco X8 Pro / HyperOS**) remotamente a partir do smartwatch **Amazfit Bip 6** (Zepp OS 5.0), utilizando **CameraX oficial** no Android (`ImageCapture` + `VideoCapture`, compatível com as políticas da Google Play Store, sem `AccessibilityService` nem `ForegroundService`), com interface inspirada na câmera nativa HyperOS e timer por presets (`0s`, `3s`, `5s`, `10s`).
 
 ## Arquitetura
 
@@ -11,42 +11,43 @@ Projeto de uso pessoal para disparar a câmera nativa de smartphones Android (**
 [App Zepp no Android — watch-app/app-side/index.js]
    │  HTTP Loopback (http://127.0.0.1:8765)
    ▼
-[ClickCam Companion — android-companion/]
-   ├─ ClickCamForegroundService + LocalHttpServer (127.0.0.1:8765)
-   ├─ ShutterAccessibilityService (clique automático no obturador ou gesto calibrado)
-   └─ ClickCamTileService (atalho rápido nos Quick Settings)
-   ▼
-[App de Câmera Nativo]
+[ClickCam Android — android-companion/]
+   ├─ MainActivity (CameraX PreviewView + ImageCapture + VideoCapture, estilo HyperOS)
+   ├─ GridOverlayView & FocusRingView (grade 3x3 + anel de foco animado)
+   ├─ LocalHttpServer (127.0.0.1:8765, ativo enquanto o app está aberto)
+   └─ MediaStore (DCIM/Camera — galeria principal do celular)
 ```
 
 ## Estrutura do Repositório
 
 - `.gitignore` — Ignora `node_modules/`, `dist/`, `.zeus/`, `.gradle/`, `build/`, `local.properties`.
 - `GEMINI.md` — Documentação viva da arquitetura, estrutura e convenções do projeto.
-- `README.md` — Guia prático de instalação e configuração no Amazfit Bip 6 e Poco X8 Pro.
-- `watch-app/` — Mini-programa Zepp OS (JavaScript / `@zeppos/zml@0.0.43` + `@zeppos/zeus-cli`).
+- `README.md` — Guia prático de instalação, compilação e uso no Amazfit Bip 6 e Android.
+- `watch-app/` — Mini-programa Zepp OS v1.2.0 (JavaScript / `@zeppos/zml@0.0.43` + `@zeppos/zeus-cli`).
   - **Pin obrigatório:** `@zeppos/zml` está fixado em `0.0.43` porque a `0.0.50` contém class field `set=new Set` que gera `SyntaxError: invalid property name` no `@zeppos/qjsc` durante `zeus preview`.
   - `app.json` — Manifesto `configVersion: "v3"` mirando `bip-6` (`deviceSource`: `9765120`, `9765121`, `10158337`; `designWidth: 390`).
   - `app.js` — Entry point (`BaseApp`).
   - `app-side/index.js` — Side Service (`BaseSideService`) que traduz requisições ZML para HTTP `127.0.0.1:8765`.
-  - `page/index.js` & `page/index.style.js` — UI AMOLED 390×450 (`BasePage`), timer, presets, ajuste `−`/`+`, vibração e `LocalStorage`.
+  - `page/index.js` & `page/index.style.js` — UI AMOLED 390×450 (`BasePage`), modos Foto/REC/PARAR, botão principal amplo (`210×210`), presets grandes (`0s`, `3s`, `5s`, `10s`), vibração e `LocalStorage`.
   - `assets/bip-6/icon.png` — Ícone `124×124` do app no relógio.
-- `android-companion/` — App Android leve em Kotlin (`com.clickcam.companion`, `minSdk = 26`, `targetSdk = 35`).
-  - `app/src/main/java/com/clickcam/companion/ClickCamPrefs.kt` — Preferências (`port = 8765`, `TriggerMode`, coordenadas `%`) e log recente em memória.
-  - `app/src/main/java/com/clickcam/companion/ShutterMatcher.kt` — Regras de reconhecimento do botão de obturador e cálculo de coordenadas retrato/paisagem.
-  - `app/src/main/java/com/clickcam/companion/ShutterAccessibilityService.kt` — Busca o nó do obturador (`ACTION_CLICK`) e faz fallback para `dispatchGesture` na posição calibrada.
-  - `app/src/main/java/com/clickcam/companion/LocalHttpServer.kt` — Servidor `ServerSocket` restrito a `127.0.0.1` (`GET /ping`, `POST /shutter`).
-  - `app/src/main/java/com/clickcam/companion/ClickCamForegroundService.kt` — Mantém o servidor local ativo (`foregroundServiceType="specialUse"`).
-  - `app/src/main/java/com/clickcam/companion/ClickCamTileService.kt` — Quick Settings Tile para ligar/desligar o serviço.
-  - `app/src/main/java/com/clickcam/companion/MainActivity.kt` — Painel de status, permissões, calibração X/Y, teste de 4s e log recente.
-  - `app/src/test/java/com/clickcam/companion/` — Testes unitários (`ShutterMatcherTest.kt`, `LocalHttpServerTest.kt`).
+- `android-companion/` — App Android em Kotlin (`com.clickcam.companion`, `minSdk = 26`, `targetSdk = 35`, `versionCode = 3`, `versionName = "1.2.0"`, CameraX `1.4.2`).
+  - `app/src/main/java/com/clickcam/companion/CameraConfig.kt` — Enums `CameraLens`, `FlashSetting`, `CaptureMode`, `AspectRatioMode`, `PhoneTimer`, `CaptureResult`, `ZoomPresetHelper`, `OrientationHelper` e geradores de nome de foto/vídeo (`DCIM/Camera`).
+  - `app/src/main/java/com/clickcam/companion/ClickCamPrefs.kt` — Preferências (`port = 8765`, lente, flash, modo, proporção, timer, grade, som, última mídia) e log recente.
+  - `app/src/main/java/com/clickcam/companion/GridOverlayView.kt` — Grade 3×3 sobre o viewfinder.
+  - `app/src/main/java/com/clickcam/companion/FocusRingView.kt` — Anel âmbar animado para toque-para-focar.
+  - `app/src/main/java/com/clickcam/companion/LocalHttpServer.kt` — Servidor `ServerSocket` restrito a `127.0.0.1` (`GET /ping`, `POST /shutter`, `POST /switch-lens`).
+  - `app/src/main/java/com/clickcam/companion/MainActivity.kt` — Câmera CameraX estilo HyperOS (`PreviewView`, `ImageCapture`, `VideoCapture`, `OrientationEventListener` para rotação automática de fotos/vídeos e ícones, pinça para zoom + pílulas `0.6`/`1×`/`2`, controle de exposição EV, gaveta superior, miniatura real da Galeria, obturador duplo-anel e servidor local).
+  - `app/src/main/res/drawable/` — Ícones vetoriais da câmera (`ic_flash_*`, `ic_timer`, `ic_watch`, `ic_exposure`, `ic_grid`, `ic_flip_camera`, `ic_chevron_*`, `ic_sound_*`).
+  - `app/src/test/java/com/clickcam/companion/` — Testes unitários (`CameraConfigTest.kt`, `LocalHttpServerTest.kt`).
 
 ## Contrato HTTP Local (`127.0.0.1:8765`)
 
-- `GET /ping` → `200 OK` `{ "ok": true, "service": "clickcam", "accessibilityEnabled": <bool>, "mode": "AUTO_THEN_TAP" | "FIXED_TAP" }`
+- `GET /ping` → `200 OK` `{ "ok": true, "service": "clickcam", "version": "1.2.0", "cameraReady": <bool>, "accessibilityEnabled": <bool>, "lens": "back" | "front", "flash": "off" | "auto" | "on" | "torch", "mode": "photo" | "video", "recording": <bool> }`
 - `POST /shutter` (ou `GET /shutter`) →
-  - `200 OK` `{ "ok": true, "method": "<accessibility_click|accessibility_bounds_tap|gesture_tap>", "detail": "..." }`
-  - `503 Service Unavailable` `{ "ok": false, "error": "accessibility_off", "detail": "..." }`
+  - Foto (`200 OK`): `{ "ok": true, "method": "camerax", "detail": "Foto salva na Galeria", "recording": false, "savedUri": "<content://...>" }`
+  - Vídeo (`200 OK`): `{ "ok": true, "method": "camerax_video_start" | "camerax_video_stop", "detail": "...", "recording": <bool> }`
+  - Indisponível (`503 Service Unavailable`): `{ "ok": false, "error": "camera_not_ready", "detail": "..." }`
+- `POST /switch-lens` → `200 OK` `{ "ok": true, "lens": "back" | "front" }`
 
 ## Comandos Principais
 

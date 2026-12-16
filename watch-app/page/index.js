@@ -16,20 +16,14 @@ import {
   CANCEL_HINT_STYLE,
   PRESET_VALUES,
   getPresetButtonStyle,
-  MINUS_BUTTON_STYLE,
-  DELAY_LABEL_STYLE,
-  PLUS_BUTTON_STYLE,
   FOOTER_STYLE
 } from './index.style'
 
 const STORAGE_KEY_DELAY = 'clickcam_delay_sec'
-const MIN_DELAY = 0
-const MAX_DELAY = 30
 
-function clampDelay(val) {
+function sanitizeDelay(val) {
   const num = Number(val)
-  if (!Number.isFinite(num)) return 0
-  return Math.max(MIN_DELAY, Math.min(MAX_DELAY, Math.round(num)))
+  return PRESET_VALUES.includes(num) ? num : 0
 }
 
 Page(
@@ -38,7 +32,9 @@ Page(
       delay: 0,
       remaining: 0,
       phase: 'idle', // 'idle' | 'counting' | 'sending' | 'success'
-      phoneStatus: 'connecting', // 'connecting' | 'ready' | 'accessibility_off' | 'offline'
+      phoneStatus: 'connecting', // 'connecting' | 'ready' | 'camera_not_ready' | 'offline'
+      cameraMode: 'photo', // 'photo' | 'video'
+      recording: false,
       footerText: 'Toque p/ bater'
     },
 
@@ -49,7 +45,7 @@ Page(
       this.resetTimer = null
 
       const savedDelay = this.localStorage.getItem(STORAGE_KEY_DELAY, 0)
-      this.state.delay = clampDelay(savedDelay)
+      this.state.delay = sanitizeDelay(savedDelay)
 
       try {
         setPageBrightTime({ brightTime: 60000 })
@@ -100,22 +96,6 @@ Page(
         }
       })
 
-      this.minusBtn = createWidget(widget.BUTTON, {
-        ...MINUS_BUTTON_STYLE,
-        click_func: () => {
-          this.setDelay(this.state.delay - 1)
-        }
-      })
-
-      this.delayLabel = createWidget(widget.TEXT, DELAY_LABEL_STYLE)
-
-      this.plusBtn = createWidget(widget.BUTTON, {
-        ...PLUS_BUTTON_STYLE,
-        click_func: () => {
-          this.setDelay(this.state.delay + 1)
-        }
-      })
-
       this.footerWidget = createWidget(widget.TEXT, FOOTER_STYLE)
 
       this.renderUI()
@@ -134,10 +114,10 @@ Page(
       if (this.state.phase === 'counting' || this.state.phase === 'sending') {
         return
       }
-      const clamped = clampDelay(nextDelay)
-      this.state.delay = clamped
+      const valid = sanitizeDelay(nextDelay)
+      this.state.delay = valid
       try {
-        this.localStorage.setItem(STORAGE_KEY_DELAY, clamped)
+        this.localStorage.setItem(STORAGE_KEY_DELAY, valid)
       } catch (_err) {}
       this.vibrate(VIBRATOR_SCENE_SHORT_LIGHT)
       this.renderUI()
@@ -219,11 +199,14 @@ Page(
       })
         .then((res) => {
           if (res && res.ok) {
-            this.state.phoneStatus = res.accessibilityEnabled ? 'ready' : 'accessibility_off'
+            const ready = Boolean(res.cameraReady ?? res.accessibilityEnabled)
+            this.state.phoneStatus = ready ? 'ready' : 'camera_not_ready'
+            this.state.cameraMode = res.mode === 'video' ? 'video' : 'photo'
+            this.state.recording = Boolean(res.recording)
           } else {
             this.state.phoneStatus = 'offline'
           }
-          this.renderStatusBadge()
+          this.renderUI()
         })
         .catch(() => {
           this.state.phoneStatus = 'offline'
@@ -244,8 +227,33 @@ Page(
       })
         .then((res) => {
           if (res && res.ok) {
-            this.state.phase = 'success'
             this.state.phoneStatus = 'ready'
+            if (res.method === 'camerax_video_start') {
+              this.state.cameraMode = 'video'
+              this.state.recording = true
+              this.state.phase = 'idle'
+              this.state.footerText = 'Gravando vídeo...'
+              this.vibrate(VIBRATOR_SCENE_NOTIFICATION)
+              this.renderUI()
+              return
+            }
+            if (res.method === 'camerax_video_stop') {
+              this.state.cameraMode = 'video'
+              this.state.recording = false
+              this.state.phase = 'success'
+              this.state.footerText = 'Vídeo salvo!'
+              this.vibrate(VIBRATOR_SCENE_NOTIFICATION)
+              this.renderUI()
+
+              this.resetTimer = setTimeout(() => {
+                this.state.phase = 'idle'
+                this.state.footerText = 'Toque p/ gravar'
+                this.renderUI()
+              }, 1200)
+              return
+            }
+
+            this.state.phase = 'success'
             this.state.footerText = 'Foto disparada!'
             this.vibrate(VIBRATOR_SCENE_NOTIFICATION)
             this.renderUI()
@@ -260,12 +268,12 @@ Page(
 
           const errCode = res && res.error
           this.state.phase = 'idle'
-          if (errCode === 'accessibility_off') {
-            this.state.phoneStatus = 'accessibility_off'
-            this.state.footerText = 'Ative Acessibilidade'
+          if (errCode === 'camera_not_ready' || errCode === 'accessibility_off') {
+            this.state.phoneStatus = 'camera_not_ready'
+            this.state.footerText = 'Permita a câmera'
           } else {
             this.state.phoneStatus = 'offline'
-            this.state.footerText = 'Abra o app ClickCam'
+            this.state.footerText = 'Abra o ClickCam'
           }
           this.vibrate(VIBRATOR_SCENE_SHORT_STRONG)
           this.renderUI()
@@ -287,8 +295,8 @@ Page(
       if (this.state.phoneStatus === 'ready') {
         text = 'Pronto'
         color = COLORS.statusOk
-      } else if (this.state.phoneStatus === 'accessibility_off') {
-        text = 'Sem Acessib.'
+      } else if (this.state.phoneStatus === 'camera_not_ready') {
+        text = 'Sem Câmera'
         color = COLORS.statusOffline
       } else if (this.state.phoneStatus === 'offline') {
         text = 'App offline'
@@ -309,29 +317,46 @@ Page(
         if (phase === 'counting') {
           this.shutterBtn.setProperty(prop.MORE, {
             text: `${this.state.remaining}`,
-            text_size: 72,
+            text_size: 84,
             normal_color: COLORS.countdown,
             press_color: COLORS.countdownPress
           })
         } else if (phase === 'sending') {
           this.shutterBtn.setProperty(prop.MORE, {
             text: '...',
-            text_size: 46,
+            text_size: 50,
             normal_color: COLORS.sending,
             press_color: COLORS.sending
           })
         } else if (phase === 'success') {
           this.shutterBtn.setProperty(prop.MORE, {
             text: 'OK!',
-            text_size: 46,
+            text_size: 50,
             normal_color: COLORS.success,
             press_color: COLORS.success
           })
+        } else if (this.state.cameraMode === 'video') {
+          if (this.state.recording) {
+            this.shutterBtn.setProperty(prop.MORE, {
+              text: 'PARAR',
+              text_size: 38,
+              normal_color: COLORS.countdown,
+              press_color: COLORS.countdownPress
+            })
+          } else {
+            const btnText = this.state.delay === 0 ? 'REC' : `REC\n${this.state.delay}s`
+            this.shutterBtn.setProperty(prop.MORE, {
+              text: btnText,
+              text_size: this.state.delay === 0 ? 44 : 38,
+              normal_color: COLORS.countdown,
+              press_color: COLORS.countdownPress
+            })
+          }
         } else {
           const btnText = this.state.delay === 0 ? 'FOTO' : `FOTO\n${this.state.delay}s`
           this.shutterBtn.setProperty(prop.MORE, {
             text: btnText,
-            text_size: this.state.delay === 0 ? 40 : 34,
+            text_size: this.state.delay === 0 ? 44 : 38,
             normal_color: COLORS.primary,
             press_color: COLORS.primaryPress
           })
@@ -352,12 +377,6 @@ Page(
             normal_color: isActive ? COLORS.surfaceActive : COLORS.surface
           })
         })
-      }
-
-      if (this.delayLabel) {
-        const label =
-          this.state.delay === 0 ? 'Instantâneo' : `Timer: ${this.state.delay}s`
-        this.delayLabel.setProperty(prop.TEXT, label)
       }
 
       if (this.footerWidget) {

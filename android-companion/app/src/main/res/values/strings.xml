@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ClickCam Companion</string>
-    <string name="tile_label">ClickCam</string>
-    <string name="accessibility_service_label">ClickCam — Disparador de Câmera</string>
-    <string name="accessibility_service_description">Permite que o ClickCam aperte o botão da câmera do celular quando você tocar no relógio Amazfit Bip 6.</string>
+    <string name="app_name">ClickCam</string>
 </resources>

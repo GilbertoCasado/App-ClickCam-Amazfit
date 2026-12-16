@@ -6,26 +6,20 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class TriggerMode(val wireValue: String) {
-    AUTO_THEN_TAP("AUTO_THEN_TAP"),
-    FIXED_TAP("FIXED_TAP");
-
-    companion object {
-        fun fromWire(value: String?): TriggerMode =
-            entries.firstOrNull { it.wireValue == value } ?: AUTO_THEN_TAP
-    }
-}
-
 object ClickCamPrefs {
     private const val PREFS_NAME = "clickcam_prefs"
     private const val KEY_PORT = "port"
-    private const val KEY_MODE = "trigger_mode"
-    private const val KEY_TAP_X = "tap_x_percent"
-    private const val KEY_TAP_Y = "tap_y_percent"
+    private const val KEY_LENS = "camera_lens"
+    private const val KEY_FLASH = "camera_flash"
+    private const val KEY_CAPTURE_MODE = "capture_mode"
+    private const val KEY_ASPECT_RATIO = "aspect_ratio"
+    private const val KEY_PHONE_TIMER = "phone_timer"
+    private const val KEY_GRID_ENABLED = "grid_enabled"
+    private const val KEY_SHUTTER_SOUND = "shutter_sound"
+    private const val KEY_LAST_URI = "last_saved_uri"
+    private const val KEY_LAST_MIME = "last_saved_mime"
 
     const val DEFAULT_PORT = 8765
-    const val DEFAULT_TAP_X = 0.50f
-    const val DEFAULT_TAP_Y = 0.86f
     private const val MAX_EVENTS = 10
 
     private val eventLock = Any()
@@ -38,28 +32,66 @@ object ClickCamPrefs {
     fun getPort(context: Context): Int =
         prefs(context).getInt(KEY_PORT, DEFAULT_PORT)
 
-    fun getTriggerMode(context: Context): TriggerMode =
-        TriggerMode.fromWire(prefs(context).getString(KEY_MODE, TriggerMode.AUTO_THEN_TAP.wireValue))
+    fun getLens(context: Context): CameraLens =
+        CameraLens.fromWire(prefs(context).getString(KEY_LENS, CameraLens.BACK.wireValue))
 
-    fun setTriggerMode(context: Context, mode: TriggerMode) {
-        prefs(context).edit().putString(KEY_MODE, mode.wireValue).apply()
+    fun setLens(context: Context, lens: CameraLens) {
+        prefs(context).edit().putString(KEY_LENS, lens.wireValue).apply()
     }
 
-    fun getTapXPercent(context: Context): Float =
-        prefs(context).getFloat(KEY_TAP_X, DEFAULT_TAP_X).coerceIn(0.05f, 0.95f)
+    fun getFlash(context: Context): FlashSetting =
+        FlashSetting.fromWire(prefs(context).getString(KEY_FLASH, FlashSetting.OFF.wireValue))
 
-    fun getTapYPercent(context: Context): Float =
-        prefs(context).getFloat(KEY_TAP_Y, DEFAULT_TAP_Y).coerceIn(0.05f, 0.95f)
+    fun setFlash(context: Context, flash: FlashSetting) {
+        prefs(context).edit().putString(KEY_FLASH, flash.wireValue).apply()
+    }
 
-    fun setTapCoordinates(context: Context, xPercent: Float, yPercent: Float) {
+    fun getCaptureMode(context: Context): CaptureMode =
+        CaptureMode.fromWire(prefs(context).getString(KEY_CAPTURE_MODE, CaptureMode.PHOTO.wireValue))
+
+    fun setCaptureMode(context: Context, mode: CaptureMode) {
+        prefs(context).edit().putString(KEY_CAPTURE_MODE, mode.wireValue).apply()
+    }
+
+    fun getAspectRatio(context: Context): AspectRatioMode =
+        AspectRatioMode.fromWire(prefs(context).getString(KEY_ASPECT_RATIO, AspectRatioMode.RATIO_4_3.wireValue))
+
+    fun setAspectRatio(context: Context, ratio: AspectRatioMode) {
+        prefs(context).edit().putString(KEY_ASPECT_RATIO, ratio.wireValue).apply()
+    }
+
+    fun getPhoneTimer(context: Context): PhoneTimer =
+        PhoneTimer.fromSeconds(prefs(context).getInt(KEY_PHONE_TIMER, 0))
+
+    fun setPhoneTimer(context: Context, timer: PhoneTimer) {
+        prefs(context).edit().putInt(KEY_PHONE_TIMER, timer.seconds).apply()
+    }
+
+    fun isGridEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_GRID_ENABLED, false)
+
+    fun setGridEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_GRID_ENABLED, enabled).apply()
+    }
+
+    fun isShutterSoundEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SHUTTER_SOUND, true)
+
+    fun setShutterSoundEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SHUTTER_SOUND, enabled).apply()
+    }
+
+    fun getLastSavedUri(context: Context): String? =
+        prefs(context).getString(KEY_LAST_URI, null)
+
+    fun getLastSavedMime(context: Context): String =
+        prefs(context).getString(KEY_LAST_MIME, "image/jpeg") ?: "image/jpeg"
+
+    fun setLastSavedMedia(context: Context, uri: String?, mimeType: String) {
         prefs(context).edit()
-            .putFloat(KEY_TAP_X, xPercent.coerceIn(0.05f, 0.95f))
-            .putFloat(KEY_TAP_Y, yPercent.coerceIn(0.05f, 0.95f))
+            .putString(KEY_LAST_URI, uri)
+            .putString(KEY_LAST_MIME, mimeType)
             .apply()
-    }
-
-    fun resetTapCoordinates(context: Context) {
-        setTapCoordinates(context, DEFAULT_TAP_X, DEFAULT_TAP_Y)
     }
 
     fun appendEvent(message: String) {
