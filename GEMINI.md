@@ -23,12 +23,13 @@ Projeto para disparar fotos e vídeos na câmera do smartphone Android (**Poco X
 - `.gitignore` — Ignora `node_modules/`, `dist/`, `.zeus/`, `.gradle/`, `build/`, `local.properties`.
 - `GEMINI.md` — Documentação viva da arquitetura, estrutura e convenções do projeto.
 - `README.md` — Guia prático de instalação, compilação e uso no Amazfit Bip 6 e Android.
-- `watch-app/` — Mini-programa Zepp OS v1.2.0 (JavaScript / `@zeppos/zml@0.0.43` + `@zeppos/zeus-cli`).
+- `watch-app/` — Mini-programa Zepp OS v1.2.1 (`code: 4`, JavaScript / `@zeppos/zml@0.0.43` + `@zeppos/zeus-cli`).
+  - **Convenção de versão:** incrementar o patch (`x.y.Z`) e `version.code` / `versionCode` a cada modificação testada nos dispositivos.
   - **Pin obrigatório:** `@zeppos/zml` está fixado em `0.0.43` porque a `0.0.50` contém class field `set=new Set` que gera `SyntaxError: invalid property name` no `@zeppos/qjsc` durante `zeus preview`.
   - `app.json` — Manifesto `configVersion: "v3"` mirando `bip-6` (`deviceSource`: `9765120`, `9765121`, `10158337`; `designWidth: 390`).
   - `app.js` — Entry point (`BaseApp`).
   - `app-side/index.js` — Side Service (`BaseSideService`) que traduz requisições ZML para HTTP `127.0.0.1:8765`.
-  - `page/index.js` & `page/index.style.js` — UI AMOLED 390×450 (`BasePage`), modos Foto/REC/PARAR, botão principal amplo (`210×210`), presets grandes (`0s`, `3s`, `5s`, `10s`), vibração e `LocalStorage`.
+  - `page/index.js` & `page/index.style.js` — UI AMOLED 390×450 (`BasePage`), modos Foto/REC/PARAR, botão principal amplo (`200×200`), presets grandes (`0s`, `3s`, `5s`, `10s`), badge `Instalar ?` + botão largo inferior abrindo `widget.QRCODE` (Google Play Store) e manual de 3 passos na própria página, vibração e `LocalStorage`.
   - `assets/bip-6/icon.png` — Ícone `124×124` do app no relógio.
 - `android-companion/` — App Android em Kotlin (`com.clickcam.companion`, `minSdk = 26`, `targetSdk = 35`, `versionCode = 3`, `versionName = "1.2.0"`, CameraX `1.4.2`).
   - `app/src/main/java/com/clickcam/companion/CameraConfig.kt` — Enums `CameraLens`, `FlashSetting`, `CaptureMode`, `AspectRatioMode`, `PhoneTimer`, `CaptureResult`, `ZoomPresetHelper`, `OrientationHelper` e geradores de nome de foto/vídeo (`DCIM/Camera`).

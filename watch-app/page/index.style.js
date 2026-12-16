@@ -13,6 +13,9 @@ export const COLORS = {
   countdownPress: 0xd70015,
   sending: 0xff9f0a,
   success: 0x30d158,
+  amber: 0xf5b841,
+  helpBg: 0x2b2110,
+  footerBg: 0x161618,
   textPrimary: 0xffffff,
   textSecondary: 0xaeaeb2,
   statusOk: 0x30d158,
@@ -22,9 +25,9 @@ export const COLORS = {
 
 export const TITLE_STYLE = {
   x: 20,
-  y: 18,
-  w: 165,
-  h: 40,
+  y: 24,
+  w: 148,
+  h: 44,
   color: COLORS.textPrimary,
   text_size: 28,
   align_h: align.LEFT,
@@ -34,11 +37,11 @@ export const TITLE_STYLE = {
 }
 
 export const STATUS_BADGE_STYLE = {
-  x: 190,
-  y: 20,
-  w: 180,
-  h: 38,
-  radius: 19,
+  x: 174,
+  y: 22,
+  w: 196,
+  h: 48,
+  radius: 24,
   normal_color: COLORS.surface,
   press_color: 0x2c2c2e,
   color: COLORS.statusConnecting,
@@ -47,11 +50,11 @@ export const STATUS_BADGE_STYLE = {
 }
 
 export const SHUTTER_BUTTON_STYLE = {
-  x: 90,
-  y: 72,
-  w: 210,
-  h: 210,
-  radius: 105,
+  x: 95,
+  y: 78,
+  w: 200,
+  h: 200,
+  radius: 100,
   normal_color: COLORS.primary,
   press_color: COLORS.primaryPress,
   color: COLORS.textPrimary,
@@ -60,12 +63,12 @@ export const SHUTTER_BUTTON_STYLE = {
 }
 
 export const CANCEL_HINT_STYLE = {
-  x: 24,
-  y: 288,
-  w: 342,
-  h: 26,
+  x: 20,
+  y: 282,
+  w: 350,
+  h: 24,
   color: COLORS.textSecondary,
-  text_size: 19,
+  text_size: 18,
   align_h: align.CENTER_H,
   align_v: align.CENTER_V,
   text_style: text_style.NONE,
@@ -80,9 +83,9 @@ export function getPresetButtonStyle(index, label) {
   const btnW = 84
   return {
     x: startX + index * (btnW + gap),
-    y: 322,
+    y: 312,
     w: btnW,
-    h: 74,
+    h: 70,
     radius: 18,
     normal_color: COLORS.surface,
     press_color: 0x2c2c2e,
@@ -92,15 +95,15 @@ export function getPresetButtonStyle(index, label) {
   }
 }
 
-export const FOOTER_STYLE = {
-  x: 20,
-  y: 406,
-  w: 350,
-  h: 30,
+export const FOOTER_BUTTON_STYLE = {
+  x: 24,
+  y: 392,
+  w: 342,
+  h: 46,
+  radius: 16,
+  normal_color: COLORS.footerBg,
+  press_color: 0x2c2c2e,
   color: COLORS.textSecondary,
-  text_size: 20,
-  align_h: align.CENTER_H,
-  align_v: align.CENTER_V,
-  text_style: text_style.NONE,
-  text: 'Toque p/ bater'
+  text_size: 19,
+  text: 'QR Code e Manual'
 }

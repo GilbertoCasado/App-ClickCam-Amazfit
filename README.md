@@ -9,6 +9,7 @@ Câmera remota para smartphones **Android** controlada diretamente pelo smartwat
 ### No relógio (`watch-app/` — Zepp OS)
 - **Disparo instantâneo (`0s`)** e **timer rápido** com 4 botões grandes (`0s`, `3s`, `5s`, `10s`).
 - **Suporte automático a Foto e Vídeo:** exibe **FOTO** quando o celular está no modo Foto, ou **REC / PARAR** quando o celular está no modo Vídeo.
+- **Manual e QR Code integrados:** se o app do celular não estiver aberto/instalado, o badge superior (`Instalar ?`) e o botão largo no rodapé (`Abrir QR Code e Manual`) exibem um **QR Code direto para a Google Play Store** + mini manual de 3 passos na própria tela do relógio.
 - **Cancelamento com 1 toque** durante a contagem regressiva + feedback tátil com vibração.
 
 ### No celular (`android-companion/` — Kotlin + CameraX)
