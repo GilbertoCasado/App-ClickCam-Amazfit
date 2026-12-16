@@ -31,8 +31,8 @@ android {
         applicationId = "com.clickcam.companion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -60,6 +60,9 @@ android {
         release {
             val releaseAppId = admobProps.getProperty("ADMOB_APP_ID")?.takeIf { it.isNotBlank() } ?: testAdMobAppId
             val releaseBannerId = admobProps.getProperty("ADMOB_BANNER_ID")?.takeIf { it.isNotBlank() } ?: testAdMobBannerId
+            if (releaseAppId == testAdMobAppId || releaseBannerId == testAdMobBannerId) {
+                logger.lifecycle("[ClickCam] Release build usando IDs de TESTE do AdMob (preencha android-companion/admob.properties antes de publicar na Play Store).")
+            }
             manifestPlaceholders["ADMOB_APP_ID"] = releaseAppId
             buildConfigField("String", "ADMOB_BANNER_ID", "\"$releaseBannerId\"")
 
@@ -98,6 +101,7 @@ dependencies {
     implementation("androidx.camera:camera-video:$cameraxVersion")
 
     implementation("com.google.android.gms:play-services-ads:23.6.0")
+    implementation("com.google.android.ump:user-messaging-platform:3.0.0")
     implementation("com.android.billingclient:billing-ktx:7.1.1")
     implementation("com.google.guava:guava:32.1.3-android")
 

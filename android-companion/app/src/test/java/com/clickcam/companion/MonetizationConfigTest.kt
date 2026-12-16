@@ -13,6 +13,35 @@ class MonetizationConfigTest {
         assertFalse(AdVisibilityPolicy.shouldShowAds(isAdsRemoved = true, isRecordingVideo = false))
         assertFalse(AdVisibilityPolicy.shouldShowAds(isAdsRemoved = false, isRecordingVideo = true))
         assertFalse(AdVisibilityPolicy.shouldShowAds(isAdsRemoved = true, isRecordingVideo = true))
+        assertFalse(
+            AdVisibilityPolicy.shouldShowAds(
+                isAdsRemoved = false,
+                isRecordingVideo = false,
+                canRequestAds = false
+            )
+        )
+    }
+
+    @Test
+    fun validatesProductionAdMobIds() {
+        assertFalse(
+            AdMobReleaseValidator.isProductionAdMobConfig(
+                AdMobReleaseValidator.TEST_APP_ID,
+                AdMobReleaseValidator.TEST_BANNER_ID
+            )
+        )
+        assertFalse(
+            AdMobReleaseValidator.isProductionAdMobConfig(
+                "invalid",
+                "ca-app-pub-1234567890123456/0987654321"
+            )
+        )
+        assertTrue(
+            AdMobReleaseValidator.isProductionAdMobConfig(
+                "ca-app-pub-1234567890123456~1111111111",
+                "ca-app-pub-1234567890123456/2222222222"
+            )
+        )
     }
 
     @Test

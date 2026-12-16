@@ -91,6 +91,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var drawerSoundBtn: MaterialButton
     private lateinit var drawerProBtn: MaterialButton
     private lateinit var drawerPrivacyBtn: MaterialButton
+    private lateinit var drawerAdConsentBtn: MaterialButton
     private lateinit var drawerStatusText: TextView
     private lateinit var adBannerContainer: FrameLayout
 
@@ -138,6 +139,8 @@ class MainActivity : AppCompatActivity() {
     private var httpServer: LocalHttpServer? = null
     private var shutterSound: MediaActionSound? = null
     private var billingManager: BillingManager? = null
+    private var consentManager: ConsentManager? = null
+    private var mobileAdsInitialized = false
     private var adView: AdView? = null
     private var proPriceLabel: String? = null
 
@@ -413,6 +416,27 @@ class MainActivity : AppCompatActivity() {
         drawerStoreRow.addView(drawerProBtn)
         drawerStoreRow.addView(drawerPrivacyBtn)
 
+        drawerAdConsentBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Opções de anúncios"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(40)
+            ).apply { topMargin = dp(8) }
+            setOnClickListener {
+                consentManager?.showPrivacyOptionsForm(this@MainActivity) {
+                    mainHandler.post {
+                        if (!isDestroyed && !isFinishing) {
+                            refreshDrawerUi()
+                            refreshAdBannerVisibility()
+                        }
+                    }
+                }
+            }
+        }
+
         drawerStatusText = TextView(this).apply {
             textSize = 12f
             gravity = Gravity.CENTER
@@ -421,6 +445,7 @@ class MainActivity : AppCompatActivity() {
 
         topDrawer.addView(drawerButtonsRow)
         topDrawer.addView(drawerStoreRow)
+        topDrawer.addView(drawerAdConsentBtn)
         topDrawer.addView(drawerStatusText)
         rootLayout.addView(topDrawer)
 
@@ -1516,6 +1541,9 @@ class MainActivity : AppCompatActivity() {
             drawerProBtn.text = "Remover anúncios$priceSuffix"
             drawerProBtn.setTextColor(amberColor)
         }
+
+        drawerAdConsentBtn.visibility =
+            if (!adsRemoved && consentManager?.isPrivacyOptionsRequired == true) View.VISIBLE else View.GONE
     }
 
     private fun refreshGridUi() {
@@ -1610,33 +1638,55 @@ class MainActivity : AppCompatActivity() {
             }
         }.also { it.startConnection() }
 
+        consentManager = ConsentManager(this)
+
         if (!ClickCamPrefs.isAdsRemoved(this)) {
-            try {
-                MobileAds.initialize(this) {}
-                val banner = AdView(this).apply {
-                    adUnitId = BuildConfig.ADMOB_BANNER_ID
-                    setAdSize(AdSize.BANNER)
-                    layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.CENTER
-                    )
+            if (consentManager?.canRequestAds == true) {
+                initializeMobileAdsAndLoadBanner()
+            }
+            consentManager?.gatherConsent(this) {
+                mainHandler.post {
+                    if (!isDestroyed && !isFinishing) {
+                        refreshDrawerUi()
+                        if (consentManager?.canRequestAds == true) {
+                            initializeMobileAdsAndLoadBanner()
+                        }
+                        refreshAdBannerVisibility()
+                    }
                 }
-                adBannerContainer.removeAllViews()
-                adBannerContainer.addView(banner)
-                adView = banner
-                banner.loadAd(AdRequest.Builder().build())
-            } catch (_: Exception) {
-                adBannerContainer.visibility = View.GONE
             }
         }
         refreshAdBannerVisibility()
     }
 
+    private fun initializeMobileAdsAndLoadBanner() {
+        if (mobileAdsInitialized || ClickCamPrefs.isAdsRemoved(this)) return
+        mobileAdsInitialized = true
+        try {
+            MobileAds.initialize(this) {}
+            val banner = AdView(this).apply {
+                adUnitId = BuildConfig.ADMOB_BANNER_ID
+                setAdSize(AdSize.BANNER)
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                )
+            }
+            adBannerContainer.removeAllViews()
+            adBannerContainer.addView(banner)
+            adView = banner
+            banner.loadAd(AdRequest.Builder().build())
+        } catch (_: Exception) {
+            adBannerContainer.visibility = View.GONE
+        }
+    }
+
     private fun refreshAdBannerVisibility() {
         val show = AdVisibilityPolicy.shouldShowAds(
             isAdsRemoved = ClickCamPrefs.isAdsRemoved(this),
-            isRecordingVideo = activeRecording != null
+            isRecordingVideo = activeRecording != null,
+            canRequestAds = consentManager?.canRequestAds ?: true
         )
         if (show && adView != null) {
             adBannerContainer.visibility = View.VISIBLE

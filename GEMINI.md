@@ -1,6 +1,6 @@
-# ClickCam — Amazfit + Android Companion (v1.3.0)
+# ClickCam — Amazfit + Android Companion (v1.3.1)
 
-Projeto para disparar fotos e vídeos na câmera do smartphone Android (**Poco X8 Pro / HyperOS** e demais Android 8.0+) remotamente a partir de smartwatches **Amazfit** (Zepp OS 3.0+, quadrados e redondos), utilizando **CameraX oficial** no Android (`ImageCapture` + `VideoCapture`), **Google AdMob** + compra única **"Remover anúncios"** via **Google Play Billing**, e interface responsiva no relógio com QR Code + manual integrados.
+Projeto para disparar fotos e vídeos na câmera do smartphone Android (**Poco X8 Pro / HyperOS** e demais Android 8.0+) remotamente a partir de smartwatches **Amazfit** (Zepp OS 3.0+, quadrados e redondos), utilizando **CameraX oficial** no Android (`ImageCapture` + `VideoCapture`), **Google AdMob** + consentimento **UMP/GDPR** + compra única **"Remover anúncios"** via **Google Play Billing**, e interface responsiva no relógio com QR Code + manual integrados.
 
 ## Arquitetura
 
@@ -13,6 +13,7 @@ Projeto para disparar fotos e vídeos na câmera do smartphone Android (**Poco X
    ▼
 [ClickCam Android — android-companion/]
    ├─ MainActivity (CameraX PreviewView + ImageCapture + VideoCapture, AdMob banner fora do viewfinder)
+   ├─ ConsentManager (Google UMP SDK 3.0.0: consentimento GDPR e opções de privacidade)
    ├─ BillingManager (Google Play Billing: compra única "clickcam_remove_ads")
    ├─ GridOverlayView & FocusRingView (grade 3x3 + anel de foco animado)
    ├─ LocalHttpServer (127.0.0.1:8765, ativo enquanto o app está aberto)
@@ -25,6 +26,7 @@ Projeto para disparar fotos e vídeos na câmera do smartphone Android (**Poco X
 - `GEMINI.md` — Documentação viva da arquitetura, estrutura e convenções do projeto.
 - `README.md` — Guia completo de compilação, uso e publicação na Zepp App Store e Google Play Store.
 - `docs/` — Site estático para GitHub Pages (`privacy-policy.html` bilíngue PT/EN, `index.html`, `app-ads.txt`).
+- `store-assets/` — Materiais visuais e textos prontos da Play Store (`play-store-icon-512.png`, `feature-graphic-1024x500.png`, `play-store-listing.md`).
 - `watch-app/` — Mini-programa Zepp OS v1.3.1 (`code: 6`, `appId: 1142025`, JavaScript / `@zeppos/zml@0.0.43` + `@zeppos/zeus-cli`).
   - **Convenção de versão:** incrementar o patch (`x.y.Z`) e `version.code` / `versionCode` a cada modificação testada nos dispositivos.
   - **Pin obrigatório:** `@zeppos/zml` está fixado em `0.0.43` porque a `0.0.50` contém class field `set=new Set` que gera `SyntaxError: invalid property name` no `@zeppos/qjsc` durante `zeus preview`.
@@ -33,9 +35,11 @@ Projeto para disparar fotos e vídeos na câmera do smartphone Android (**Poco X
   - `app-side/index.js` — Side Service (`BaseSideService`) que traduz requisições ZML para HTTP `127.0.0.1:8765`.
   - `page/index.js` & `page/index.style.js` — UI responsiva via `@zos/device` (`getDeviceInfo()` para telas quadradas e redondas), modos Foto/REC/PARAR, presets grandes (`0s`, `3s`, `5s`, `10s`), badge `Instalar ?` + botão abrindo `widget.QRCODE` (Google Play Store) e manual de 3 passos na própria página, vibração e `LocalStorage`.
   - `assets/square/icon.png` (`124×124`) & `assets/round/icon.png` (`248×248`) — Ícones do app no relógio.
-- `android-companion/` — App Android em Kotlin (`com.clickcam.companion`, `minSdk = 26`, `targetSdk = 35`, `versionCode = 4`, `versionName = "1.3.0"`, CameraX `1.4.2`, AdMob `23.6.0`, Play Billing `7.1.1`).
+- `android-companion/` — App Android em Kotlin (`com.clickcam.companion`, `minSdk = 26`, `targetSdk = 35`, `versionCode = 5`, `versionName = "1.3.1"`, CameraX `1.4.2`, AdMob `23.6.0`, UMP `3.0.0`, Play Billing `7.1.1`).
+  - `admob.properties.example` & `keystore.properties.example` — Modelos versionados para configuração local de produção (`admob.properties`, `keystore.properties` e `*.jks` ficam fora do Git).
   - `app/src/main/java/com/clickcam/companion/CameraConfig.kt` — Enums `CameraLens`, `FlashSetting`, `CaptureMode`, `AspectRatioMode`, `PhoneTimer`, `CaptureResult`, `ZoomPresetHelper`, `OrientationHelper` e geradores de nome (`DCIM/Camera`).
-  - `app/src/main/java/com/clickcam/companion/MonetizationConfig.kt` — Constantes de produto (`clickcam_remove_ads`), URL da Política de Privacidade e `AdVisibilityPolicy`.
+  - `app/src/main/java/com/clickcam/companion/MonetizationConfig.kt` — Constantes de produto (`clickcam_remove_ads`), URL da Política de Privacidade, `AdVisibilityPolicy` e `AdMobReleaseValidator`.
+  - `app/src/main/java/com/clickcam/companion/ConsentManager.kt` — Wrapper do Google UMP SDK (`3.0.0`) para coleta de consentimento GDPR e formulário de opções de anúncios.
   - `app/src/main/java/com/clickcam/companion/BillingManager.kt` — Cliente Google Play Billing 7.x (`PendingPurchasesParams` + `acknowledgePurchase`).
   - `app/src/main/java/com/clickcam/companion/ClickCamPrefs.kt` — Preferências (`port = 8765`, lente, flash, modo, proporção, timer, grade, som, `ads_removed`, última mídia) e log recente.
   - `app/src/main/java/com/clickcam/companion/GridOverlayView.kt` — Grade 3×3 sobre o viewfinder.
