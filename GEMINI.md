@@ -25,7 +25,7 @@ Projeto para disparar fotos e vídeos na câmera do smartphone Android (**Poco X
 - `GEMINI.md` — Documentação viva da arquitetura, estrutura e convenções do projeto.
 - `README.md` — Guia completo de compilação, uso e publicação na Zepp App Store e Google Play Store.
 - `docs/` — Site estático para GitHub Pages (`privacy-policy.html` bilíngue PT/EN, `index.html`, `app-ads.txt`).
-- `watch-app/` — Mini-programa Zepp OS v1.3.0 (`code: 5`, JavaScript / `@zeppos/zml@0.0.43` + `@zeppos/zeus-cli`).
+- `watch-app/` — Mini-programa Zepp OS v1.3.1 (`code: 6`, `appId: 1142025`, JavaScript / `@zeppos/zml@0.0.43` + `@zeppos/zeus-cli`).
   - **Convenção de versão:** incrementar o patch (`x.y.Z`) e `version.code` / `versionCode` a cada modificação testada nos dispositivos.
   - **Pin obrigatório:** `@zeppos/zml` está fixado em `0.0.43` porque a `0.0.50` contém class field `set=new Set` que gera `SyntaxError: invalid property name` no `@zeppos/qjsc` durante `zeus preview`.
   - `app.json` — Manifesto `configVersion: "v3"` com targets **`square`** (`designWidth: 390`: Bip 6, Active, Active 2 Square, GTS 4, Cheetah Square, Bip 5, Bip Max) e **`round`** (`designWidth: 480`: Balance 1/2/3/Ultra, T-Rex 3/Pro/Ultra, Active 2/Max/3, GTR 4, Cheetah Pro/Round, Falcon, Active Edge).

@@ -155,7 +155,7 @@ Page(
       const H = this.layout.help
       const title = createWidget(widget.TEXT, {
         ...H.title,
-        text: 'Instalar App (v1.3.0)'
+        text: 'Instalar App (v1.3.1)'
       })
 
       const qr = createWidget(widget.QRCODE, {
