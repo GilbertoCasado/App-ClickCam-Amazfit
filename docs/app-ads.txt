@@ -1,2 +1,1 @@
-# Substitua pela sua linha oficial gerada no painel do Google AdMob após criar a conta:
-# Exemplo: google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
+google.com, pub-6311097659780606, DIRECT, f08c47fec0942fa0
