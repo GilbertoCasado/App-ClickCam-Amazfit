@@ -1,20 +1,21 @@
-# ClickCam — Amazfit + Android CameraX (v1.3.1)
+# ClickCam — Amazfit + Android CameraX (v1.4.0)
 
-Câmera remota para smartphones **Android** controlada diretamente pelo seu smartwatch **Amazfit** (Zepp OS 3.0+ — modelos quadrados e redondos), baseada em **CameraX oficial** do Google, com **Google AdMob** + consentimento **UMP/GDPR** + compra única **"Remover anúncios"** via **Google Play Billing** e **Política de Privacidade** pronta para publicação nas lojas.
+Câmera remota para smartphones **Android** controlada diretamente pelo seu smartwatch **Amazfit** (Zepp OS 3.0+ — modelos quadrados e redondos), baseada em **CameraX oficial** do Google, com **Google AdMob** (Banner + Anúncio Premiado com créditos: `10` iniciais e `+5` acumuláveis por anúncio), consentimento **UMP/GDPR** + compra única **"Pro Ilimitado / Remover anúncios"** via **Google Play Billing** e **Política de Privacidade** pronta para publicação nas lojas.
 
 ---
 
 ## Funcionalidades
 
-### No relógio (`watch-app/` — Zepp OS v1.3.1, `appId: 1142025`)
+### No relógio (`watch-app/` — Zepp OS v1.4.0, `appId: 1142025`)
 - **Layout responsivo (quadrados e redondos):** adapta automaticamente para **Amazfit Bip 6**, **Bip 5**, **Bip Max**, **Active / Active 2 / Active 3 / Max**, **GTS 4**, **Balance 1/2/3/Ultra**, **T-Rex 3 / Pro / Ultra**, **GTR 4**, **Cheetah** e **Falcon**.
+- **Saldo de créditos sincronizado:** exibe no badge do relógio `Pronto (10)`, `Pro ∞` ou `0 créditos`.
 - **Disparo instantâneo (`0s`)** e **timer rápido** com 4 botões grandes (`0s`, `3s`, `5s`, `10s`).
 - **Suporte automático a Foto e Vídeo:** exibe **FOTO** no modo Foto, ou **REC / PARAR** no modo Vídeo.
 - **Manual e QR Code integrados:** se o app do celular não estiver aberto/instalado, exibe o QR Code direto para a **Google Play Store** + mini manual de 3 passos na própria tela do relógio.
 
-### No celular (`android-companion/` — Kotlin + CameraX v1.3.1)
+### No celular (`android-companion/` — Kotlin + CameraX v1.4.0)
 - **Visual imersivo estilo câmera nativa:**
-  - **Barra superior:** Flash (`Off`, `Auto`, `On`, `Lanterna`), Timer (`Off`, `3s`, `5s`, `10s`), Proporção (`3:4`, `9:16`, `Full`), gaveta expansível (Grade 3×3, Som, **Remover anúncios**, **Privacidade**, **Opções de anúncios** GDPR quando exigido e status do relógio) e ícone de conexão.
+  - **Barra superior:** Flash (`Off`, `Auto`, `On`, `Lanterna`), Timer (`Off`, `3s`, `5s`, `10s`), Proporção (`3:4`, `9:16`, `Full`), pill de **créditos** (`10 cr` / `PRO ∞`), gaveta expansível (Grade 3×3, Som, **Pro Ilimitado**, **+5 créditos**, **Privacidade**, **Opções de anúncios** GDPR quando exigido e status do relógio) e ícone de conexão.
   - **Viewfinder interativo:** pinça para zoom + cápsula dinâmica (`0.6`, `1×`, `2`), toque para focar, exposição (`±` / EV) e grade 3×3.
   - **Deck inferior:** alternância **Vídeo / Foto**, miniatura real arredondada, obturador duplo-anel, troca de lente e **banner AdMob discreto** abaixo dos controles (nunca sobrepõe o visor; oculto durante gravação e para usuários Pro).
 - **Orientação automática via acelerômetro (`OrientationEventListener`):** fotos, vídeos e ícones acompanham a posição física do celular.
@@ -39,6 +40,7 @@ cd android-companion
    ```properties
    ADMOB_APP_ID=ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY
    ADMOB_BANNER_ID=ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ
+   ADMOB_REWARDED_ID=ca-app-pub-XXXXXXXXXXXXXXXX/WWWWWWWWWW
    ```
    *(Sem esse arquivo, o app usa os IDs oficiais de teste do Google AdMob com segurança.)*
 2. Crie `android-companion/keystore.properties` apontando para sua chave de upload (`.jks`) antes de gerar o `.aab` final da Play Store:

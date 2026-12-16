@@ -37,6 +37,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -85,12 +86,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var timerIcon: ImageView
     private lateinit var timerBadge: TextView
     private lateinit var ratioBtn: TextView
+    private lateinit var creditsPill: TextView
     private lateinit var drawerChevronBtn: ImageButton
     private lateinit var watchStatusBtn: ImageButton
     private lateinit var drawerGridBtn: MaterialButton
     private lateinit var drawerSoundBtn: MaterialButton
     private lateinit var drawerProBtn: MaterialButton
     private lateinit var drawerPrivacyBtn: MaterialButton
+    private lateinit var drawerRewardBtn: MaterialButton
     private lateinit var drawerAdConsentBtn: MaterialButton
     private lateinit var drawerStatusText: TextView
     private lateinit var adBannerContainer: FrameLayout
@@ -140,6 +143,7 @@ class MainActivity : AppCompatActivity() {
     private var shutterSound: MediaActionSound? = null
     private var billingManager: BillingManager? = null
     private var consentManager: ConsentManager? = null
+    private var rewardedAdManager: RewardedAdManager? = null
     private var mobileAdsInitialized = false
     private var adView: AdView? = null
     private var proPriceLabel: String? = null
@@ -241,6 +245,8 @@ class MainActivity : AppCompatActivity() {
         stopLocalServer()
         billingManager?.destroy()
         billingManager = null
+        rewardedAdManager?.destroy()
+        rewardedAdManager = null
         adView?.destroy()
         adView = null
         ioExecutor.shutdownNow()
@@ -330,6 +336,22 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        creditsPill = TextView(this).apply {
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = pillDrawable(Color.parseColor("#22262E"), 12)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(28)
+            ).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            }
+            setOnClickListener { showCreditsDialog(outOfCredits = false) }
+        }
+
         drawerChevronBtn = createTopIconButton(R.drawable.ic_chevron_down) {
             toggleTopDrawer()
         }
@@ -341,6 +363,7 @@ class MainActivity : AppCompatActivity() {
         topBar.addView(flashIconBtn)
         topBar.addView(timerBtn)
         topBar.addView(ratioBtn)
+        topBar.addView(creditsPill)
         topBar.addView(drawerChevronBtn)
         topBar.addView(watchStatusBtn)
         rootLayout.addView(topBar)
@@ -416,6 +439,17 @@ class MainActivity : AppCompatActivity() {
         drawerStoreRow.addView(drawerProBtn)
         drawerStoreRow.addView(drawerPrivacyBtn)
 
+        drawerRewardBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "+${MonetizationConfig.REWARDED_AD_CREDITS} créditos (Ver anúncio)"
+            textSize = 12f
+            setTextColor(amberColor)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(40)
+            ).apply { topMargin = dp(8) }
+            setOnClickListener { watchRewardedAdForCredits() }
+        }
+
         drawerAdConsentBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = "Opções de anúncios"
             textSize = 12f
@@ -445,6 +479,7 @@ class MainActivity : AppCompatActivity() {
 
         topDrawer.addView(drawerButtonsRow)
         topDrawer.addView(drawerStoreRow)
+        topDrawer.addView(drawerRewardBtn)
         topDrawer.addView(drawerAdConsentBtn)
         topDrawer.addView(drawerStatusText)
         rootLayout.addView(topDrawer)
@@ -1094,6 +1129,17 @@ class MainActivity : AppCompatActivity() {
         }
 
         val mode = ClickCamPrefs.getCaptureMode(this)
+        val isStoppingVideo = mode == CaptureMode.VIDEO && activeRecording != null
+        if (!CreditPolicy.canCapture(
+                credits = ClickCamPrefs.getCredits(this),
+                isPro = ClickCamPrefs.isAdsRemoved(this),
+                isStoppingVideo = isStoppingVideo
+            )
+        ) {
+            showCreditsDialog(outOfCredits = true)
+            return
+        }
+
         if (mode == CaptureMode.VIDEO) {
             if (activeRecording == null && !hasAudioPermission()) {
                 audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -1168,6 +1214,8 @@ class MainActivity : AppCompatActivity() {
             getFlash = { ClickCamPrefs.getFlash(this).wireValue },
             getMode = { ClickCamPrefs.getCaptureMode(this).wireValue },
             isRecording = { activeRecording != null },
+            getCredits = { ClickCamPrefs.getCredits(this) },
+            isPro = { ClickCamPrefs.isAdsRemoved(this) },
             onShutterRequest = { triggerRemoteShutterSync() },
             onSwitchLensRequest = { toggleLens() }
         )
@@ -1191,12 +1239,12 @@ class MainActivity : AppCompatActivity() {
         var outcome = CaptureResult(false, "timeout", "Tempo esgotado ao capturar")
         mainHandler.post {
             if (ClickCamPrefs.getCaptureMode(this) == CaptureMode.VIDEO) {
-                toggleVideoRecordingAsync { result ->
+                toggleVideoRecordingAsync(fromRemote = true) { result ->
                     outcome = result
                     latch.countDown()
                 }
             } else {
-                capturePhotoAsync { result ->
+                capturePhotoAsync(fromRemote = true) { result ->
                     outcome = result
                     latch.countDown()
                 }
@@ -1206,7 +1254,28 @@ class MainActivity : AppCompatActivity() {
         return outcome
     }
 
-    private fun capturePhotoAsync(onResult: (CaptureResult) -> Unit) {
+    private fun capturePhotoAsync(
+        fromRemote: Boolean = false,
+        onResult: (CaptureResult) -> Unit
+    ) {
+        if (!CreditPolicy.canCapture(
+                credits = ClickCamPrefs.getCredits(this),
+                isPro = ClickCamPrefs.isAdsRemoved(this)
+            )
+        ) {
+            if (fromRemote) {
+                Toast.makeText(
+                    this,
+                    "Sem créditos! Toque no saldo no topo para recarregar.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                showCreditsDialog(outOfCredits = true)
+            }
+            onResult(CaptureResult(false, "no_credits", "Sem créditos! Recarregue no celular."))
+            return
+        }
+
         val capture = imageCapture
         if (!hasCameraPermission() || !cameraBound || capture == null) {
             onResult(CaptureResult(false, "camera_not_ready", "Câmera ainda não está pronta"))
@@ -1235,9 +1304,11 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.getMainExecutor(this),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    ClickCamPrefs.consumeCreditIfNeeded(this@MainActivity)
                     val savedUri = outputFileResults.savedUri?.toString()
                     ClickCamPrefs.setLastSavedMedia(this@MainActivity, savedUri, "image/jpeg")
                     loadLatestMediaThumbnail()
+                    refreshAllUi()
                     ClickCamPrefs.appendEvent("Foto salva ($displayName)")
                     onResult(
                         CaptureResult(
@@ -1265,7 +1336,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     @SuppressLint("MissingPermission")
-    private fun toggleVideoRecordingAsync(onResult: (CaptureResult) -> Unit) {
+    private fun toggleVideoRecordingAsync(
+        fromRemote: Boolean = false,
+        onResult: (CaptureResult) -> Unit
+    ) {
         val current = activeRecording
         if (current != null) {
             stopVideoRecording()
@@ -1278,6 +1352,25 @@ class MainActivity : AppCompatActivity() {
                     recording = false
                 )
             )
+            return
+        }
+
+        if (!CreditPolicy.canCapture(
+                credits = ClickCamPrefs.getCredits(this),
+                isPro = ClickCamPrefs.isAdsRemoved(this),
+                isStoppingVideo = false
+            )
+        ) {
+            if (fromRemote) {
+                Toast.makeText(
+                    this,
+                    "Sem créditos! Toque no saldo no topo para recarregar.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                showCreditsDialog(outOfCredits = true)
+            }
+            onResult(CaptureResult(false, "no_credits", "Sem créditos! Recarregue no celular."))
             return
         }
 
@@ -1308,8 +1401,9 @@ class MainActivity : AppCompatActivity() {
         activeRecording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
             when (event) {
                 is VideoRecordEvent.Start -> {
+                    ClickCamPrefs.consumeCreditIfNeeded(this)
                     startRecordingTimer()
-                    refreshShutterButton()
+                    refreshAllUi()
                     refreshAdBannerVisibility()
                 }
                 is VideoRecordEvent.Finalize -> {
@@ -1510,6 +1604,15 @@ class MainActivity : AppCompatActivity() {
         ratioBtn.text = ratio.label
         ratioBtn.setTextColor(if (ratio == AspectRatioMode.RATIO_4_3) Color.WHITE else amberColor)
 
+        val isPro = ClickCamPrefs.isAdsRemoved(this)
+        val credits = ClickCamPrefs.getCredits(this)
+        creditsPill.text = CreditPolicy.formatBadgeLabel(credits, isPro)
+        when {
+            isPro -> creditsPill.setTextColor(greenColor)
+            credits <= 0 -> creditsPill.setTextColor(redColor)
+            else -> creditsPill.setTextColor(amberColor)
+        }
+
         val ready = hasCameraPermission() && cameraBound && httpServer?.isRunning() == true
         watchStatusBtn.setColorFilter(if (ready) greenColor else orangeColor)
     }
@@ -1536,10 +1639,12 @@ class MainActivity : AppCompatActivity() {
         if (adsRemoved) {
             drawerProBtn.text = "ClickCam Pro ✓"
             drawerProBtn.setTextColor(greenColor)
+            drawerRewardBtn.visibility = View.GONE
         } else {
             val priceSuffix = proPriceLabel?.let { " ($it)" } ?: ""
-            drawerProBtn.text = "Remover anúncios$priceSuffix"
+            drawerProBtn.text = "Pro Ilimitado$priceSuffix"
             drawerProBtn.setTextColor(amberColor)
+            drawerRewardBtn.visibility = View.VISIBLE
         }
 
         drawerAdConsentBtn.visibility =
@@ -1630,10 +1735,10 @@ class MainActivity : AppCompatActivity() {
         billingManager = BillingManager(this) { isPro, formattedPrice ->
             mainHandler.post {
                 proPriceLabel = formattedPrice
-                refreshDrawerUi()
+                refreshAllUi()
                 refreshAdBannerVisibility()
                 if (isPro) {
-                    Toast.makeText(this, "ClickCam Pro ativo — anúncios removidos!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "ClickCam Pro ativo — ilimitado e sem anúncios!", Toast.LENGTH_SHORT).show()
                 }
             }
         }.also { it.startConnection() }
@@ -1664,6 +1769,7 @@ class MainActivity : AppCompatActivity() {
         mobileAdsInitialized = true
         try {
             MobileAds.initialize(this) {}
+            rewardedAdManager = RewardedAdManager().also { it.preload(this) }
             val banner = AdView(this).apply {
                 adUnitId = BuildConfig.ADMOB_BANNER_ID
                 setAdSize(AdSize.BANNER)
@@ -1698,6 +1804,69 @@ class MainActivity : AppCompatActivity() {
                 adBannerContainer.removeAllViews()
             }
         }
+    }
+
+    private fun showCreditsDialog(outOfCredits: Boolean) {
+        if (ClickCamPrefs.isAdsRemoved(this)) {
+            Toast.makeText(this, "ClickCam Pro ativo — capturas ilimitadas!", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val credits = ClickCamPrefs.getCredits(this)
+        val title = if (outOfCredits) "Créditos esgotados" else "Créditos de captura ($credits)"
+        val message = if (outOfCredits) {
+            "Você usou todos os seus créditos. Assista a um anúncio rápido para ganhar +${MonetizationConfig.REWARDED_AD_CREDITS} créditos (acumuláveis) ou desbloqueie o ClickCam Pro para uso ilimitado e sem anúncios."
+        } else {
+            "Saldo atual: $credits crédito(s).\n\nCada foto ou gravação de vídeo consome 1 crédito. Assista a anúncios para acumular +${MonetizationConfig.REWARDED_AD_CREDITS} créditos por vez ou ative o ClickCam Pro."
+        }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("+${MonetizationConfig.REWARDED_AD_CREDITS} créditos (Ver anúncio)") { _, _ ->
+                watchRewardedAdForCredits()
+            }
+            .setNeutralButton("ClickCam Pro (Ilimitado)") { _, _ ->
+                onRemoveAdsClicked()
+            }
+            .setNegativeButton("Agora não", null)
+            .show()
+    }
+
+    private fun watchRewardedAdForCredits() {
+        if (ClickCamPrefs.isAdsRemoved(this)) {
+            Toast.makeText(this, "ClickCam Pro ativo — uso já é ilimitado!", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (consentManager?.canRequestAds == false) {
+            Toast.makeText(
+                this,
+                "Aceite as opções de anúncios em Privacidade para liberar anúncios premiados.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        val mgr = rewardedAdManager ?: RewardedAdManager().also {
+            rewardedAdManager = it
+            it.preload(this)
+        }
+        mgr.show(
+            activity = this,
+            onRewardEarned = {
+                val next = ClickCamPrefs.addRewardCredits(this)
+                refreshAllUi()
+                Toast.makeText(
+                    this,
+                    "+${MonetizationConfig.REWARDED_AD_CREDITS} créditos adicionados! Saldo: $next",
+                    Toast.LENGTH_LONG
+                ).show()
+            },
+            onUnavailable = {
+                Toast.makeText(
+                    this,
+                    "Carregando anúncio... tente novamente em instantes.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
     }
 
     private fun onRemoveAdsClicked() {

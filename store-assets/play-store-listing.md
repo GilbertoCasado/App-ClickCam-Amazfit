@@ -102,11 +102,12 @@ No menu **Monetizar com o Google Play → Produtos → Produtos no app → Criar
 ---
 
 ## 7. Passo Final Antes de Subir o `.aab` para Produção
-Depois que você criar o app e o bloco de Banner no painel do Google AdMob (`https://admob.google.com`):
-1. Abra o arquivo local `android-companion/admob.properties` (ele é privado e ignorado pelo Git), descomente as 2 linhas e cole seus IDs reais:
+Depois que você criar o app, o bloco de **Banner** e o bloco **Premiado (Rewarded)** no painel do Google AdMob (`https://admob.google.com`):
+1. Abra o arquivo local `android-companion/admob.properties` (ele é privado e ignorado pelo Git), preencha seus 3 IDs reais (inclusive `ADMOB_REWARDED_ID`):
    ```properties
    ADMOB_APP_ID=ca-app-pub-SEU_ID_REAL~SEU_APP_ID
    ADMOB_BANNER_ID=ca-app-pub-SEU_ID_REAL/SEU_BANNER_ID
+   ADMOB_REWARDED_ID=ca-app-pub-SEU_ID_REAL/SEU_BLOCO_PREMIADO
    ```
 2. Gere novamente o pacote `.aab` oficial já assinado com sua chave `upload-keystore.jks`:
    ```bash

@@ -24,6 +24,8 @@ class LocalHttpServer(
     private val getFlash: () -> String,
     private val getMode: () -> String = { CaptureMode.PHOTO.wireValue },
     private val isRecording: () -> Boolean = { false },
+    private val getCredits: () -> Int = { MonetizationConfig.INITIAL_CREDITS },
+    private val isPro: () -> Boolean = { false },
     private val onShutterRequest: () -> CaptureResult,
     private val onSwitchLensRequest: () -> String
 ) {
@@ -135,10 +137,12 @@ class LocalHttpServer(
                 val flash = escapeJson(getFlash())
                 val mode = escapeJson(getMode())
                 val recording = isRecording()
+                val credits = getCredits()
+                val pro = isPro()
                 HttpResponsePayload(
                     200,
                     "OK",
-                    """{"ok":true,"service":"clickcam","version":"1.3.0","cameraReady":$ready,"accessibilityEnabled":$ready,"lens":"$lens","flash":"$flash","mode":"$mode","recording":$recording}"""
+                    """{"ok":true,"service":"clickcam","version":"1.4.0","cameraReady":$ready,"accessibilityEnabled":$ready,"lens":"$lens","flash":"$flash","mode":"$mode","recording":$recording,"credits":$credits,"isPro":$pro}"""
                 )
             }
 
@@ -154,17 +158,25 @@ class LocalHttpServer(
                     val detailEscaped = escapeJson(result.detail)
                     val methodEscaped = escapeJson(result.method)
                     val uriField = result.savedUri?.let { ""","savedUri":"${escapeJson(it)}"""" } ?: ""
+                    val credits = getCredits()
+                    val pro = isPro()
                     if (result.ok) {
                         HttpResponsePayload(
                             200,
                             "OK",
-                            """{"ok":true,"method":"$methodEscaped","detail":"$detailEscaped","recording":${result.recording}$uriField}"""
+                            """{"ok":true,"method":"$methodEscaped","detail":"$detailEscaped","recording":${result.recording},"credits":$credits,"isPro":$pro$uriField}"""
+                        )
+                    } else if (result.method == "no_credits") {
+                        HttpResponsePayload(
+                            403,
+                            "Forbidden",
+                            """{"ok":false,"error":"no_credits","method":"no_credits","detail":"$detailEscaped","credits":$credits,"isPro":$pro}"""
                         )
                     } else {
                         HttpResponsePayload(
                             500,
                             "Internal Server Error",
-                            """{"ok":false,"error":"shutter_failed","method":"$methodEscaped","detail":"$detailEscaped"}"""
+                            """{"ok":false,"error":"shutter_failed","method":"$methodEscaped","detail":"$detailEscaped","credits":$credits,"isPro":$pro}"""
                         )
                     }
                 }

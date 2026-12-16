@@ -37,6 +37,8 @@ Page(
       phoneStatus: 'connecting', // 'connecting' | 'ready' | 'camera_not_ready' | 'offline'
       cameraMode: 'photo', // 'photo' | 'video'
       recording: false,
+      credits: null,
+      isPro: false,
       showingHelp: false,
       footerText: 'QR Code e Manual'
     },
@@ -155,7 +157,7 @@ Page(
       const H = this.layout.help
       const title = createWidget(widget.TEXT, {
         ...H.title,
-        text: 'Instalar App (v1.3.1)'
+        text: 'Instalar App (v1.4.0)'
       })
 
       const qr = createWidget(widget.QRCODE, {
@@ -298,7 +300,15 @@ Page(
             this.state.phoneStatus = ready ? 'ready' : 'camera_not_ready'
             this.state.cameraMode = res.mode === 'video' ? 'video' : 'photo'
             this.state.recording = Boolean(res.recording)
-            this.state.footerText = ready ? this.defaultFooterText() : 'Permita a câmera no cel.'
+            this.state.credits = typeof res.credits === 'number' ? res.credits : null
+            this.state.isPro = Boolean(res.isPro)
+            if (!ready) {
+              this.state.footerText = 'Permita a câmera no cel.'
+            } else if (!this.state.isPro && this.state.credits === 0) {
+              this.state.footerText = 'Recarregue no cel.'
+            } else {
+              this.state.footerText = this.defaultFooterText()
+            }
           } else {
             this.state.phoneStatus = 'offline'
             this.state.footerText = this.offlineFooterText()
@@ -326,6 +336,10 @@ Page(
         .then((res) => {
           if (res && res.ok) {
             this.state.phoneStatus = 'ready'
+            if (typeof res.credits === 'number') {
+              this.state.credits = res.credits
+            }
+            this.state.isPro = Boolean(res.isPro)
             if (res.method === 'camerax_video_start') {
               this.state.cameraMode = 'video'
               this.state.recording = true
@@ -366,7 +380,12 @@ Page(
 
           const errCode = res && res.error
           this.state.phase = 'idle'
-          if (errCode === 'camera_not_ready' || errCode === 'accessibility_off') {
+          if (errCode === 'no_credits') {
+            this.state.phoneStatus = 'ready'
+            this.state.credits = 0
+            this.state.isPro = false
+            this.state.footerText = 'Recarregue no cel.'
+          } else if (errCode === 'camera_not_ready' || errCode === 'accessibility_off') {
             this.state.phoneStatus = 'camera_not_ready'
             this.state.footerText = 'Permita a câmera no cel.'
           } else {
@@ -391,8 +410,19 @@ Page(
       let color = COLORS.statusConnecting
 
       if (this.state.phoneStatus === 'ready') {
-        text = 'Pronto'
-        color = COLORS.statusOk
+        if (this.state.isPro) {
+          text = 'Pro ∞'
+          color = COLORS.statusOk
+        } else if (this.state.credits === 0) {
+          text = '0 créditos'
+          color = COLORS.statusOffline
+        } else if (typeof this.state.credits === 'number') {
+          text = `Pronto (${this.state.credits})`
+          color = COLORS.statusOk
+        } else {
+          text = 'Pronto'
+          color = COLORS.statusOk
+        }
       } else if (this.state.phoneStatus === 'camera_not_ready') {
         text = 'Sem Câmera'
         color = COLORS.statusOffline

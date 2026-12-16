@@ -19,6 +19,7 @@ object ClickCamPrefs {
     private const val KEY_LAST_URI = "last_saved_uri"
     private const val KEY_LAST_MIME = "last_saved_mime"
     private const val KEY_ADS_REMOVED = "ads_removed"
+    private const val KEY_CREDITS = "capture_credits"
 
     const val DEFAULT_PORT = 8765
     private const val MAX_EVENTS = 10
@@ -100,6 +101,43 @@ object ClickCamPrefs {
 
     fun setAdsRemoved(context: Context, removed: Boolean) {
         prefs(context).edit().putBoolean(KEY_ADS_REMOVED, removed).apply()
+    }
+
+    fun getCredits(context: Context): Int {
+        val sp = prefs(context)
+        if (!sp.contains(KEY_CREDITS)) {
+            sp.edit().putInt(KEY_CREDITS, MonetizationConfig.INITIAL_CREDITS).apply()
+            return MonetizationConfig.INITIAL_CREDITS
+        }
+        return sp.getInt(KEY_CREDITS, MonetizationConfig.INITIAL_CREDITS).coerceAtLeast(0)
+    }
+
+    fun setCredits(context: Context, value: Int) {
+        prefs(context).edit()
+            .putInt(KEY_CREDITS, value.coerceIn(0, MonetizationConfig.MAX_CREDITS))
+            .apply()
+    }
+
+    fun consumeCreditIfNeeded(context: Context, isStoppingVideo: Boolean = false): Boolean {
+        val isPro = isAdsRemoved(context)
+        val current = getCredits(context)
+        if (!CreditPolicy.canCapture(current, isPro, isStoppingVideo)) {
+            return false
+        }
+        val next = CreditPolicy.creditsAfterCapture(current, isPro, isStoppingVideo)
+        if (next != current) {
+            setCredits(context, next)
+        }
+        return true
+    }
+
+    fun addRewardCredits(
+        context: Context,
+        amount: Int = MonetizationConfig.REWARDED_AD_CREDITS
+    ): Int {
+        val next = CreditPolicy.creditsAfterReward(getCredits(context), amount)
+        setCredits(context, next)
+        return next
     }
 
     fun appendEvent(message: String) {

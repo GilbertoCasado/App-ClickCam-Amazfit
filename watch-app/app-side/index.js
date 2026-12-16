@@ -41,7 +41,9 @@ async function handlePing(res) {
       lens: data.lens || 'back',
       flash: data.flash || 'auto',
       mode: data.mode || 'photo',
-      recording: Boolean(data.recording)
+      recording: Boolean(data.recording),
+      credits: typeof data.credits === 'number' ? data.credits : null,
+      isPro: Boolean(data.isPro)
     })
   } catch (err) {
     res(null, {
@@ -75,15 +77,19 @@ async function handleTriggerShutter(params, res) {
         ok: true,
         method: data.method || 'unknown',
         detail: data.detail || 'Disparo enviado',
-        recording: Boolean(data.recording)
+        recording: Boolean(data.recording),
+        credits: typeof data.credits === 'number' ? data.credits : null,
+        isPro: Boolean(data.isPro)
       })
       return
     }
 
     res(null, {
       ok: false,
-      error: data.error || (status === 503 ? 'camera_not_ready' : 'companion_error'),
-      detail: data.detail || `HTTP ${status}`
+      error: data.error || (status === 403 ? 'no_credits' : status === 503 ? 'camera_not_ready' : 'companion_error'),
+      detail: data.detail || `HTTP ${status}`,
+      credits: typeof data.credits === 'number' ? data.credits : null,
+      isPro: Boolean(data.isPro)
     })
   } catch (err) {
     res(null, {

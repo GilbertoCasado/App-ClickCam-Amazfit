@@ -23,6 +23,8 @@ class LocalHttpServerTest {
         var currentLens = CameraLens.BACK
         var mode = CaptureMode.PHOTO
         var recording = false
+        var credits = 10
+        var isPro = false
 
         val httpServer = LocalHttpServer(
             port = 0,
@@ -31,8 +33,16 @@ class LocalHttpServerTest {
             getFlash = { FlashSetting.AUTO.wireValue },
             getMode = { mode.wireValue },
             isRecording = { recording },
+            getCredits = { credits },
+            isPro = { isPro },
             onShutterRequest = {
-                if (mode == CaptureMode.VIDEO) {
+                if (!CreditPolicy.canCapture(credits, isPro, isStoppingVideo = recording)) {
+                    CaptureResult(
+                        ok = false,
+                        method = "no_credits",
+                        detail = "Sem créditos! Recarregue no celular."
+                    )
+                } else if (mode == CaptureMode.VIDEO) {
                     recording = !recording
                     CaptureResult(
                         ok = true,
@@ -41,6 +51,7 @@ class LocalHttpServerTest {
                         recording = recording
                     )
                 } else {
+                    credits -= 1
                     CaptureResult(
                         ok = true,
                         method = "camerax",
@@ -68,10 +79,12 @@ class LocalHttpServerTest {
         assertEquals(200, pingConn.responseCode)
         val pingBody = pingConn.inputStream.bufferedReader().readText()
         assertTrue(pingBody.contains(""""ok":true"""))
-        assertTrue(pingBody.contains(""""version":"1.3.0""""))
+        assertTrue(pingBody.contains(""""version":"1.4.0""""))
         assertTrue(pingBody.contains(""""cameraReady":true"""))
         assertTrue(pingBody.contains(""""mode":"photo""""))
         assertTrue(pingBody.contains(""""recording":false"""))
+        assertTrue(pingBody.contains(""""credits":10"""))
+        assertTrue(pingBody.contains(""""isPro":false"""))
 
         // 2. POST /shutter in photo mode
         val shutterConn = (URL("http://127.0.0.1:$port/shutter").openConnection() as HttpURLConnection).apply {
@@ -108,7 +121,20 @@ class LocalHttpServerTest {
         val switchBody = switchConn.inputStream.bufferedReader().readText()
         assertTrue(switchBody.contains(""""lens":"front""""))
 
-        // 5. POST /shutter when camera is not ready -> 503
+        // 5. POST /shutter with 0 credits -> 403
+        mode = CaptureMode.PHOTO
+        recording = false
+        credits = 0
+        val noCreditsConn = (URL("http://127.0.0.1:$port/shutter").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            outputStream.use { it.write("{}".toByteArray()) }
+        }
+        assertEquals(403, noCreditsConn.responseCode)
+        val noCreditsBody = noCreditsConn.errorStream.bufferedReader().readText()
+        assertTrue(noCreditsBody.contains(""""error":"no_credits""""))
+
+        // 6. POST /shutter when camera is not ready -> 503
         cameraReady = false
         val disabledConn = (URL("http://127.0.0.1:$port/shutter").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -119,7 +145,7 @@ class LocalHttpServerTest {
         val disabledBody = disabledConn.errorStream.bufferedReader().readText()
         assertTrue(disabledBody.contains(""""error":"camera_not_ready""""))
 
-        // 6. GET /unknown -> 404
+        // 7. GET /unknown -> 404
         val notFoundConn = (URL("http://127.0.0.1:$port/unknown").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
         }

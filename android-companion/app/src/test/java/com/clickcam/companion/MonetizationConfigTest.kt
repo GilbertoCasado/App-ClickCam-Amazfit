@@ -42,6 +42,43 @@ class MonetizationConfigTest {
                 "ca-app-pub-1234567890123456/2222222222"
             )
         )
+        assertFalse(
+            AdMobReleaseValidator.isProductionAdMobConfig(
+                "ca-app-pub-1234567890123456~1111111111",
+                "ca-app-pub-1234567890123456/2222222222",
+                AdMobReleaseValidator.TEST_REWARDED_ID
+            )
+        )
+        assertTrue(
+            AdMobReleaseValidator.isProductionAdMobConfig(
+                "ca-app-pub-1234567890123456~1111111111",
+                "ca-app-pub-1234567890123456/2222222222",
+                "ca-app-pub-1234567890123456/3333333333"
+            )
+        )
+    }
+
+    @Test
+    fun enforcesCreditPolicy() {
+        assertEquals(10, MonetizationConfig.INITIAL_CREDITS)
+        assertEquals(5, MonetizationConfig.REWARDED_AD_CREDITS)
+
+        assertTrue(CreditPolicy.canCapture(credits = 1, isPro = false))
+        assertFalse(CreditPolicy.canCapture(credits = 0, isPro = false))
+        assertTrue(CreditPolicy.canCapture(credits = 0, isPro = false, isStoppingVideo = true))
+        assertTrue(CreditPolicy.canCapture(credits = 0, isPro = true))
+
+        assertEquals(9, CreditPolicy.creditsAfterCapture(credits = 10, isPro = false))
+        assertEquals(0, CreditPolicy.creditsAfterCapture(credits = 0, isPro = false))
+        assertEquals(5, CreditPolicy.creditsAfterCapture(credits = 5, isPro = false, isStoppingVideo = true))
+        assertEquals(5, CreditPolicy.creditsAfterCapture(credits = 5, isPro = true))
+
+        assertEquals(5, CreditPolicy.creditsAfterReward(credits = 0))
+        assertEquals(15, CreditPolicy.creditsAfterReward(credits = 10))
+        assertEquals(MonetizationConfig.MAX_CREDITS, CreditPolicy.creditsAfterReward(credits = 998))
+
+        assertEquals("PRO ∞", CreditPolicy.formatBadgeLabel(credits = 0, isPro = true))
+        assertEquals("10 cr", CreditPolicy.formatBadgeLabel(credits = 10, isPro = false))
     }
 
     @Test
