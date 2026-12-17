@@ -7,7 +7,11 @@ Use os textos e respostas abaixo para preencher o painel do Google Play Console 
 ## 1. Arquivos Visuais Gerados (`store-assets/`)
 - **Ícone do app (512×512 PNG, RGB opaco):** [`play-store-icon-512.png`](./play-store-icon-512.png)
 - **Gráfico de recursos / Feature Graphic (1024×500 PNG, RGB opaco):** [`feature-graphic-1024x500.png`](./feature-graphic-1024x500.png)
-- **Capturas de tela (2 a 4 screenshots):** tire prints da câmera aberta no seu celular (modo Foto, modo Vídeo, zoom/grade, e gaveta superior aberta) e envie na Play Console.
+- **Capturas de tela de smartphone (4 prontas em `1080×1920` RGB, sem fotos pessoais):**
+  - [`screenshot-1-camera.png`](./screenshot-1-camera.png)
+  - [`screenshot-2-video.png`](./screenshot-2-video.png)
+  - [`screenshot-3-timer.png`](./screenshot-3-timer.png)
+  - [`screenshot-4-controls.png`](./screenshot-4-controls.png)
 
 ---
 
