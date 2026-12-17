@@ -26,14 +26,14 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "com.clickcam.companion"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.clickcam.companion"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 7
-        versionName = "1.5.0"
+        targetSdk = 36
+        versionCode = 8
+        versionName = "1.5.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -106,7 +106,7 @@ dependencies {
 
     implementation("com.google.android.gms:play-services-ads:23.6.0")
     implementation("com.google.android.ump:user-messaging-platform:3.0.0")
-    implementation("com.android.billingclient:billing-ktx:7.1.1")
+    implementation("com.android.billingclient:billing-ktx:8.0.0")
     implementation("com.google.guava:guava:32.1.3-android")
 
     testImplementation("junit:junit:4.13.2")

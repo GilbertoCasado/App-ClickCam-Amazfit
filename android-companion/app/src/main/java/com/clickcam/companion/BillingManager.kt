@@ -30,6 +30,7 @@ class BillingManager(
                 .enableOneTimeProducts()
                 .build()
         )
+        .enableAutoServiceReconnection()
         .build()
 
     fun startConnection() {
@@ -74,9 +75,9 @@ class BillingManager(
             .setProductList(listOf(product))
             .build()
 
-        billingClient.queryProductDetailsAsync(params) { billingResult, productDetailsList ->
+        billingClient.queryProductDetailsAsync(params) { billingResult, queryProductDetailsResult ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                val details = productDetailsList.firstOrNull()
+                val details = queryProductDetailsResult.productDetailsList.firstOrNull()
                 removeAdsDetails = details
                 formattedPrice = details?.oneTimePurchaseOfferDetails?.formattedPrice
                 onProStateChanged(ClickCamPrefs.isAdsRemoved(appContext), formattedPrice)

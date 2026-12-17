@@ -37,7 +37,7 @@ Projeto multilíngue (**Inglês** padrão, **Português** e **Espanhol**) para d
   - `page/i18n/` — Arquivos `.po` (`en-US.po`, `pt-BR.po`, `pt-PT.po`, `es-ES.po`).
   - `page/index.js` & `page/index.style.js` — UI responsiva via `@zos/device` (`getDeviceInfo()` para telas quadradas e redondas), modos Foto/REC/PARAR, saldo de créditos (`Ready (10)` / `Pronto (10)` / `Listo (10)` / `Pro ∞`), presets grandes (`0s`, `3s`, `5s`, `10s`), botão abrindo `widget.QRCODE` (Google Play Store) e manual de 3 passos na própria página, vibração e `LocalStorage`.
   - `assets/square/icon.png` (`124×124`) & `assets/round/icon.png` (`248×248`) — Ícones do app no relógio.
-- `android-companion/` — App Android em Kotlin (`com.clickcam.companion`, `minSdk = 26`, `targetSdk = 35`, `versionCode = 7`, `versionName = "1.5.0"`, CameraX `1.4.2`, AdMob `23.6.0`, UMP `3.0.0`, Play Billing `7.1.1`, recursos `values/` EN padrão, `values-pt/` e `values-es/`).
+- `android-companion/` — App Android em Kotlin (`com.clickcam.companion`, `minSdk = 26`, `targetSdk = 36`, `versionCode = 8`, `versionName = "1.5.1"`, CameraX `1.4.2`, AdMob `23.6.0`, UMP `3.0.0`, Play Billing `8.0.0`, recursos `values/` EN padrão, `values-pt/` e `values-es/`).
   - `admob.properties.example` & `keystore.properties.example` — Modelos versionados para configuração local de produção (`admob.properties`, `keystore.properties` e `*.jks` ficam fora do Git).
   - `app/src/main/java/com/clickcam/companion/CameraConfig.kt` — Enums `CameraLens`, `FlashSetting`, `CaptureMode`, `AspectRatioMode`, `PhoneTimer`, `CaptureResult`, `ZoomPresetHelper`, `OrientationHelper` e geradores de nome (`DCIM/Camera`).
   - `app/src/main/java/com/clickcam/companion/MonetizationConfig.kt` — Constantes de produto (`clickcam_remove_ads`), `INITIAL_CREDITS = 10`, `REWARDED_AD_CREDITS = 5`, URL da Política de Privacidade, `CreditPolicy`, `AdVisibilityPolicy` e `AdMobReleaseValidator`.
@@ -53,7 +53,7 @@ Projeto multilíngue (**Inglês** padrão, **Português** e **Espanhol**) para d
 
 ## Contrato HTTP Local (`127.0.0.1:8765`)
 
-- `GET /ping` → `200 OK` `{ "ok": true, "service": "clickcam", "version": "1.5.0", "cameraReady": <bool>, "accessibilityEnabled": <bool>, "lens": "back" | "front", "flash": "off" | "auto" | "on" | "torch", "mode": "photo" | "video", "recording": <bool>, "credits": <int>, "isPro": <bool> }`
+- `GET /ping` → `200 OK` `{ "ok": true, "service": "clickcam", "version": "1.5.1", "cameraReady": <bool>, "accessibilityEnabled": <bool>, "lens": "back" | "front", "flash": "off" | "auto" | "on" | "torch", "mode": "photo" | "video", "recording": <bool>, "credits": <int>, "isPro": <bool> }`
 - `POST /shutter` (ou `GET /shutter`) →
   - Foto (`200 OK`): `{ "ok": true, "method": "camerax", "detail": "Foto salva na Galeria", "recording": false, "credits": <int>, "isPro": <bool>, "savedUri": "<content://...>" }`
   - Vídeo (`200 OK`): `{ "ok": true, "method": "camerax_video_start" | "camerax_video_stop", "detail": "...", "recording": <bool>, "credits": <int>, "isPro": <bool> }`
