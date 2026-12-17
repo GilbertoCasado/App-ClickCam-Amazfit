@@ -1,0 +1,77 @@
+msgid "status_connecting"
+msgstr "Connecting..."
+
+msgid "status_ready"
+msgstr "Ready"
+
+msgid "status_pro"
+msgstr "Pro ∞"
+
+msgid "status_no_credits"
+msgstr "0 credits"
+
+msgid "status_no_camera"
+msgstr "No Camera"
+
+msgid "status_install"
+msgstr "Install ?"
+
+msgid "btn_photo"
+msgstr "PHOTO"
+
+msgid "btn_rec"
+msgstr "REC"
+
+msgid "btn_stop"
+msgstr "STOP"
+
+msgid "cancel_hint"
+msgstr "Tap to cancel"
+
+msgid "footer_help_round"
+msgstr "QR / Guide"
+
+msgid "footer_help_square"
+msgstr "QR Code & Guide"
+
+msgid "footer_install_round"
+msgstr "Install App (QR)"
+
+msgid "footer_install_square"
+msgstr "Open QR Code & Guide"
+
+msgid "footer_counting"
+msgstr "Counting..."
+
+msgid "footer_cancelled"
+msgstr "Cancelled"
+
+msgid "footer_sending"
+msgstr "Triggering..."
+
+msgid "footer_photo_done"
+msgstr "Photo taken!"
+
+msgid "footer_video_recording"
+msgstr "Recording video..."
+
+msgid "footer_video_saved"
+msgstr "Video saved!"
+
+msgid "footer_allow_camera"
+msgstr "Allow camera on phone"
+
+msgid "footer_recharge"
+msgstr "Recharge on phone"
+
+msgid "help_title"
+msgstr "Install App (v1.5.0)"
+
+msgid "help_manual_round"
+msgstr "1. Scan QR to install ClickCam\n2. Open on phone & allow camera\n3. Return here and tap PHOTO"
+
+msgid "help_manual_square"
+msgstr "1. Scan QR to install ClickCam\n2. Open on phone & allow camera\n3. Return here and tap PHOTO"
+
+msgid "help_close"
+msgstr "Close & Test"

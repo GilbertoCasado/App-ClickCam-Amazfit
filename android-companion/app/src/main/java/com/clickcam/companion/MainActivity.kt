@@ -429,7 +429,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         drawerPrivacyBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "Privacidade"
+            text = getString(R.string.drawer_privacy)
             textSize = 12f
             setTextColor(Color.WHITE)
             layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
@@ -440,7 +440,7 @@ class MainActivity : AppCompatActivity() {
         drawerStoreRow.addView(drawerPrivacyBtn)
 
         drawerRewardBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "+${MonetizationConfig.REWARDED_AD_CREDITS} créditos (Ver anúncio)"
+            text = getString(R.string.drawer_reward_btn, MonetizationConfig.REWARDED_AD_CREDITS)
             textSize = 12f
             setTextColor(amberColor)
             layoutParams = LinearLayout.LayoutParams(
@@ -451,7 +451,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         drawerAdConsentBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "Opções de anúncios"
+            text = getString(R.string.drawer_ad_options)
             textSize = 12f
             setTextColor(Color.WHITE)
             visibility = View.GONE
@@ -736,12 +736,12 @@ class MainActivity : AppCompatActivity() {
             ).apply { bottomMargin = dp(18) }
         }
 
-        val (vTab, vInd, vTxt) = createModeTab("Vídeo") { switchCaptureMode(CaptureMode.VIDEO) }
+        val (vTab, vInd, vTxt) = createModeTab(getString(R.string.mode_video)) { switchCaptureMode(CaptureMode.VIDEO) }
         videoModeTab = vTab
         videoModeIndicator = vInd
         videoModeText = vTxt
 
-        val (pTab, pInd, pTxt) = createModeTab("Foto") { switchCaptureMode(CaptureMode.PHOTO) }
+        val (pTab, pInd, pTxt) = createModeTab(getString(R.string.mode_photo)) { switchCaptureMode(CaptureMode.PHOTO) }
         photoModeTab = pTab
         photoModeIndicator = pInd
         photoModeText = pTxt
@@ -847,7 +847,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val permTitle = TextView(this).apply {
-            text = "Permissão de Câmera"
+            text = getString(R.string.perm_camera_title)
             textSize = 22f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
@@ -855,14 +855,14 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 0, 0, dp(10))
         }
         permissionMessage = TextView(this).apply {
-            text = "O ClickCam usa a câmera oficial (CameraX) para que o seu Amazfit Bip 6 dispare fotos e vídeos com segurança."
+            text = getString(R.string.perm_camera_rationale)
             textSize = 15f
             setTextColor(Color.parseColor("#CCCCCC"))
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(20))
         }
         permissionActionBtn = MaterialButton(this).apply {
-            text = "Permitir Câmera"
+            text = getString(R.string.perm_camera_allow)
             setOnClickListener {
                 cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
             }
@@ -960,9 +960,8 @@ class MainActivity : AppCompatActivity() {
     private fun showPermissionOverlay(permanentlyDenied: Boolean) {
         permissionOverlay.visibility = View.VISIBLE
         if (permanentlyDenied) {
-            permissionMessage.text =
-                "A permissão de câmera foi negada. Abra as Configurações do app e ative Câmera para usar o ClickCam."
-            permissionActionBtn.text = "Abrir Configurações"
+            permissionMessage.text = getString(R.string.perm_camera_denied)
+            permissionActionBtn.text = getString(R.string.perm_open_settings)
             permissionActionBtn.setOnClickListener {
                 val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                     data = Uri.fromParts("package", packageName, null)
@@ -970,9 +969,8 @@ class MainActivity : AppCompatActivity() {
                 startActivity(intent)
             }
         } else {
-            permissionMessage.text =
-                "O ClickCam usa a câmera oficial (CameraX) para que o seu Amazfit Bip 6 dispare fotos e vídeos com segurança."
-            permissionActionBtn.text = "Permitir Câmera"
+            permissionMessage.text = getString(R.string.perm_camera_rationale)
+            permissionActionBtn.text = getString(R.string.perm_camera_allow)
             permissionActionBtn.setOnClickListener {
                 cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
             }
@@ -996,7 +994,11 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 cameraBound = false
                 refreshAllUi()
-                Toast.makeText(this, "Erro ao abrir câmera: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    getString(R.string.toast_camera_open_error, e.message ?: ""),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }, ContextCompat.getMainExecutor(this))
     }
@@ -1114,7 +1116,11 @@ class MainActivity : AppCompatActivity() {
                 try {
                     bindCameraUseCases()
                 } catch (e: Exception) {
-                    Toast.makeText(this, "Lente indisponível: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this,
+                        getString(R.string.toast_lens_unavailable, e.message ?: ""),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }
@@ -1225,7 +1231,11 @@ class MainActivity : AppCompatActivity() {
             refreshTopBar()
             refreshDrawerUi()
         } catch (e: Exception) {
-            Toast.makeText(this, "Erro na porta $port: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                getString(R.string.toast_port_error, port, e.message ?: ""),
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -1236,7 +1246,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun triggerRemoteShutterSync(): CaptureResult {
         val latch = CountDownLatch(1)
-        var outcome = CaptureResult(false, "timeout", "Tempo esgotado ao capturar")
+        var outcome = CaptureResult(false, "timeout", getString(R.string.detail_capture_timeout))
         mainHandler.post {
             if (ClickCamPrefs.getCaptureMode(this) == CaptureMode.VIDEO) {
                 toggleVideoRecordingAsync(fromRemote = true) { result ->
@@ -1266,19 +1276,19 @@ class MainActivity : AppCompatActivity() {
             if (fromRemote) {
                 Toast.makeText(
                     this,
-                    "Sem créditos! Toque no saldo no topo para recarregar.",
+                    getString(R.string.toast_no_credits_remote),
                     Toast.LENGTH_LONG
                 ).show()
             } else {
                 showCreditsDialog(outOfCredits = true)
             }
-            onResult(CaptureResult(false, "no_credits", "Sem créditos! Recarregue no celular."))
+            onResult(CaptureResult(false, "no_credits", getString(R.string.detail_no_credits)))
             return
         }
 
         val capture = imageCapture
         if (!hasCameraPermission() || !cameraBound || capture == null) {
-            onResult(CaptureResult(false, "camera_not_ready", "Câmera ainda não está pronta"))
+            onResult(CaptureResult(false, "camera_not_ready", getString(R.string.detail_camera_not_ready)))
             return
         }
 
@@ -1314,7 +1324,7 @@ class MainActivity : AppCompatActivity() {
                         CaptureResult(
                             ok = true,
                             method = "camerax",
-                            detail = "Foto salva na Galeria",
+                            detail = getString(R.string.detail_photo_saved),
                             savedUri = savedUri
                         )
                     )
@@ -1347,7 +1357,7 @@ class MainActivity : AppCompatActivity() {
                 CaptureResult(
                     ok = true,
                     method = "camerax_video_stop",
-                    detail = "Gravação finalizada",
+                    detail = getString(R.string.detail_video_stopped),
                     savedUri = ClickCamPrefs.getLastSavedUri(this),
                     recording = false
                 )
@@ -1364,19 +1374,19 @@ class MainActivity : AppCompatActivity() {
             if (fromRemote) {
                 Toast.makeText(
                     this,
-                    "Sem créditos! Toque no saldo no topo para recarregar.",
+                    getString(R.string.toast_no_credits_remote),
                     Toast.LENGTH_LONG
                 ).show()
             } else {
                 showCreditsDialog(outOfCredits = true)
             }
-            onResult(CaptureResult(false, "no_credits", "Sem créditos! Recarregue no celular."))
+            onResult(CaptureResult(false, "no_credits", getString(R.string.detail_no_credits)))
             return
         }
 
         val vc = videoCapture
         if (!hasCameraPermission() || !cameraBound || vc == null) {
-            onResult(CaptureResult(false, "camera_not_ready", "Modo vídeo ainda não está pronto"))
+            onResult(CaptureResult(false, "camera_not_ready", getString(R.string.detail_video_not_ready)))
             return
         }
 
@@ -1415,9 +1425,13 @@ class MainActivity : AppCompatActivity() {
                         val uriStr = event.outputResults.outputUri.toString()
                         ClickCamPrefs.setLastSavedMedia(this, uriStr, "video/mp4")
                         loadLatestMediaThumbnail()
-                        Toast.makeText(this, "Vídeo salvo!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, getString(R.string.toast_video_saved), Toast.LENGTH_SHORT).show()
                     } else {
-                        Toast.makeText(this, "Erro no vídeo: ${event.error}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            this,
+                            getString(R.string.toast_video_error, event.error),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             }
@@ -1427,7 +1441,7 @@ class MainActivity : AppCompatActivity() {
             CaptureResult(
                 ok = true,
                 method = "camerax_video_start",
-                detail = "Gravando vídeo",
+                detail = getString(R.string.detail_video_started),
                 recording = true
             )
         )
@@ -1563,7 +1577,7 @@ class MainActivity : AppCompatActivity() {
         try {
             startActivity(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, "Nenhum app de galeria disponível", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_no_gallery), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1619,30 +1633,31 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshDrawerUi() {
         val gridOn = ClickCamPrefs.isGridEnabled(this)
-        drawerGridBtn.text = if (gridOn) "Grade: ON" else "Grade: OFF"
+        drawerGridBtn.text = getString(if (gridOn) R.string.drawer_grid_on else R.string.drawer_grid_off)
         drawerGridBtn.setTextColor(if (gridOn) amberColor else Color.WHITE)
 
         val soundOn = ClickCamPrefs.isShutterSoundEnabled(this)
-        drawerSoundBtn.text = if (soundOn) "Som: ON" else "Som: OFF"
+        drawerSoundBtn.text = getString(if (soundOn) R.string.drawer_sound_on else R.string.drawer_sound_off)
         drawerSoundBtn.setTextColor(if (soundOn) amberColor else Color.WHITE)
 
         val ready = hasCameraPermission() && cameraBound && httpServer?.isRunning() == true
         val port = ClickCamPrefs.getPort(this)
         drawerStatusText.text = if (ready) {
-            "● Relógio pronto (127.0.0.1:$port)"
+            getString(R.string.status_watch_ready, port)
         } else {
-            "○ Aguardando câmera ou serviço local"
+            getString(R.string.status_waiting_camera)
         }
         drawerStatusText.setTextColor(if (ready) greenColor else orangeColor)
 
         val adsRemoved = ClickCamPrefs.isAdsRemoved(this)
         if (adsRemoved) {
-            drawerProBtn.text = "ClickCam Pro ✓"
+            drawerProBtn.text = getString(R.string.drawer_pro_active)
             drawerProBtn.setTextColor(greenColor)
             drawerRewardBtn.visibility = View.GONE
         } else {
-            val priceSuffix = proPriceLabel?.let { " ($it)" } ?: ""
-            drawerProBtn.text = "Pro Ilimitado$priceSuffix"
+            drawerProBtn.text = proPriceLabel?.let {
+                getString(R.string.drawer_pro_unlimited_price, it)
+            } ?: getString(R.string.drawer_pro_unlimited)
             drawerProBtn.setTextColor(amberColor)
             drawerRewardBtn.visibility = View.VISIBLE
         }
@@ -1738,7 +1753,7 @@ class MainActivity : AppCompatActivity() {
                 refreshAllUi()
                 refreshAdBannerVisibility()
                 if (isPro) {
-                    Toast.makeText(this, "ClickCam Pro ativo — ilimitado e sem anúncios!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.toast_pro_activated), Toast.LENGTH_SHORT).show()
                 }
             }
         }.also { it.startConnection() }
@@ -1808,38 +1823,42 @@ class MainActivity : AppCompatActivity() {
 
     private fun showCreditsDialog(outOfCredits: Boolean) {
         if (ClickCamPrefs.isAdsRemoved(this)) {
-            Toast.makeText(this, "ClickCam Pro ativo — capturas ilimitadas!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_pro_already_unlimited), Toast.LENGTH_SHORT).show()
             return
         }
         val credits = ClickCamPrefs.getCredits(this)
-        val title = if (outOfCredits) "Créditos esgotados" else "Créditos de captura ($credits)"
-        val message = if (outOfCredits) {
-            "Você usou todos os seus créditos. Assista a um anúncio rápido para ganhar +${MonetizationConfig.REWARDED_AD_CREDITS} créditos (acumuláveis) ou desbloqueie o ClickCam Pro para uso ilimitado e sem anúncios."
+        val title = if (outOfCredits) {
+            getString(R.string.dialog_credits_empty_title)
         } else {
-            "Saldo atual: $credits crédito(s).\n\nCada foto ou gravação de vídeo consome 1 crédito. Assista a anúncios para acumular +${MonetizationConfig.REWARDED_AD_CREDITS} créditos por vez ou ative o ClickCam Pro."
+            getString(R.string.dialog_credits_title, credits)
+        }
+        val message = if (outOfCredits) {
+            getString(R.string.dialog_credits_empty_msg, MonetizationConfig.REWARDED_AD_CREDITS)
+        } else {
+            getString(R.string.dialog_credits_msg, credits, MonetizationConfig.REWARDED_AD_CREDITS)
         }
         AlertDialog.Builder(this)
             .setTitle(title)
             .setMessage(message)
-            .setPositiveButton("+${MonetizationConfig.REWARDED_AD_CREDITS} créditos (Ver anúncio)") { _, _ ->
+            .setPositiveButton(getString(R.string.dialog_credits_watch_btn, MonetizationConfig.REWARDED_AD_CREDITS)) { _, _ ->
                 watchRewardedAdForCredits()
             }
-            .setNeutralButton("ClickCam Pro (Ilimitado)") { _, _ ->
+            .setNeutralButton(getString(R.string.dialog_credits_pro_btn)) { _, _ ->
                 onRemoveAdsClicked()
             }
-            .setNegativeButton("Agora não", null)
+            .setNegativeButton(getString(R.string.dialog_credits_later_btn), null)
             .show()
     }
 
     private fun watchRewardedAdForCredits() {
         if (ClickCamPrefs.isAdsRemoved(this)) {
-            Toast.makeText(this, "ClickCam Pro ativo — uso já é ilimitado!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_pro_already_unlimited), Toast.LENGTH_SHORT).show()
             return
         }
         if (consentManager?.canRequestAds == false) {
             Toast.makeText(
                 this,
-                "Aceite as opções de anúncios em Privacidade para liberar anúncios premiados.",
+                getString(R.string.toast_accept_ad_options),
                 Toast.LENGTH_LONG
             ).show()
             return
@@ -1855,14 +1874,14 @@ class MainActivity : AppCompatActivity() {
                 refreshAllUi()
                 Toast.makeText(
                     this,
-                    "+${MonetizationConfig.REWARDED_AD_CREDITS} créditos adicionados! Saldo: $next",
+                    getString(R.string.toast_credits_added, MonetizationConfig.REWARDED_AD_CREDITS, next),
                     Toast.LENGTH_LONG
                 ).show()
             },
             onUnavailable = {
                 Toast.makeText(
                     this,
-                    "Carregando anúncio... tente novamente em instantes.",
+                    getString(R.string.toast_ad_loading),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -1871,14 +1890,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun onRemoveAdsClicked() {
         if (ClickCamPrefs.isAdsRemoved(this)) {
-            Toast.makeText(this, "Anúncios já removidos nesta conta Google Play.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_ads_already_removed), Toast.LENGTH_SHORT).show()
             return
         }
         val launched = billingManager?.launchPurchase(this) == true
         if (!launched) {
             Toast.makeText(
                 this,
-                "Compra disponível após publicação na Google Play Store.",
+                getString(R.string.toast_billing_after_publish),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -1888,7 +1907,7 @@ class MainActivity : AppCompatActivity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MonetizationConfig.PRIVACY_POLICY_URL)))
         } catch (_: Exception) {
-            Toast.makeText(this, "Não foi possível abrir o navegador.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_no_browser), Toast.LENGTH_SHORT).show()
         }
     }
 

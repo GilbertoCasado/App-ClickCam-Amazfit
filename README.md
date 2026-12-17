@@ -1,19 +1,21 @@
-# ClickCam — Amazfit + Android CameraX (v1.4.0)
+# ClickCam — Amazfit + Android CameraX (v1.5.0)
 
-Câmera remota para smartphones **Android** controlada diretamente pelo seu smartwatch **Amazfit** (Zepp OS 3.0+ — modelos quadrados e redondos), baseada em **CameraX oficial** do Google, com **Google AdMob** (Banner + Anúncio Premiado com créditos: `10` iniciais e `+5` acumuláveis por anúncio), consentimento **UMP/GDPR** + compra única **"Pro Ilimitado / Remover anúncios"** via **Google Play Billing** e **Política de Privacidade** pronta para publicação nas lojas.
+Câmera remota para smartphones **Android** controlada diretamente pelo seu smartwatch **Amazfit** (Zepp OS 3.0+ — modelos quadrados e redondos), com suporte multilíngue (**Inglês** padrão, **Português** e **Espanhol**), baseada em **CameraX oficial** do Google, com **Google AdMob** (Banner + Anúncio Premiado com créditos: `10` iniciais e `+5` acumuláveis por anúncio), consentimento **UMP/GDPR** + compra única **"Pro Ilimitado / Remover anúncios"** via **Google Play Billing** e **Política de Privacidade** pronta para publicação nas lojas.
 
 ---
 
 ## Funcionalidades
 
-### No relógio (`watch-app/` — Zepp OS v1.4.0, `appId: 1142025`)
+### No relógio (`watch-app/` — Zepp OS v1.5.0, `appId: 1142025`)
+- **Idiomas integrados:** detecta automaticamente **Inglês (padrão)**, **Português (BR/PT)** e **Espanhol**.
 - **Layout responsivo (quadrados e redondos):** adapta automaticamente para **Amazfit Bip 6**, **Bip 5**, **Bip Max**, **Active / Active 2 / Active 3 / Max**, **GTS 4**, **Balance 1/2/3/Ultra**, **T-Rex 3 / Pro / Ultra**, **GTR 4**, **Cheetah** e **Falcon**.
 - **Saldo de créditos sincronizado:** exibe no badge do relógio `Pronto (10)`, `Pro ∞` ou `0 créditos`.
 - **Disparo instantâneo (`0s`)** e **timer rápido** com 4 botões grandes (`0s`, `3s`, `5s`, `10s`).
 - **Suporte automático a Foto e Vídeo:** exibe **FOTO** no modo Foto, ou **REC / PARAR** no modo Vídeo.
 - **Manual e QR Code integrados:** se o app do celular não estiver aberto/instalado, exibe o QR Code direto para a **Google Play Store** + mini manual de 3 passos na própria tela do relógio.
 
-### No celular (`android-companion/` — Kotlin + CameraX v1.4.0)
+### No celular (`android-companion/` — Kotlin + CameraX v1.5.0)
+- **Três idiomas automáticos:** interface traduzida para **Inglês** (fallback global), **Português** e **Espanhol**.
 - **Visual imersivo estilo câmera nativa:**
   - **Barra superior:** Flash (`Off`, `Auto`, `On`, `Lanterna`), Timer (`Off`, `3s`, `5s`, `10s`), Proporção (`3:4`, `9:16`, `Full`), pill de **créditos** (`10 cr` / `PRO ∞`), gaveta expansível (Grade 3×3, Som, **Pro Ilimitado**, **+5 créditos**, **Privacidade**, **Opções de anúncios** GDPR quando exigido e status do relógio) e ícone de conexão.
   - **Viewfinder interativo:** pinça para zoom + cápsula dinâmica (`0.6`, `1×`, `2`), toque para focar, exposição (`±` / EV) e grade 3×3.

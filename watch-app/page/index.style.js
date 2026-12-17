@@ -1,5 +1,6 @@
 import { align, text_style } from '@zos/ui'
 import { getDeviceInfo } from '@zos/device'
+import { getText } from '@zos/i18n'
 
 export const COLORS = {
   bg: 0x000000,
@@ -77,7 +78,7 @@ export function buildLayoutStyles(metrics = getScreenMetrics()) {
         press_color: 0x2c2c2e,
         color: COLORS.statusConnecting,
         text_size: r(width * 0.044),
-        text: 'Conectando...'
+        text: getText('status_connecting')
       },
       shutterButton: {
         x: Math.floor((width - shutterSize) / 2),
@@ -89,7 +90,7 @@ export function buildLayoutStyles(metrics = getScreenMetrics()) {
         press_color: COLORS.primaryPress,
         color: COLORS.textPrimary,
         text_size: r(width * 0.092),
-        text: 'FOTO'
+        text: getText('btn_photo')
       },
       shutterSizes: {
         countdown: r(width * 0.165),
@@ -131,7 +132,7 @@ export function buildLayoutStyles(metrics = getScreenMetrics()) {
         press_color: 0x2c2c2e,
         color: COLORS.textSecondary,
         text_size: r(width * 0.038),
-        text: 'QR / Manual'
+        text: getText('footer_help_round')
       },
       help: {
         title: {
@@ -166,7 +167,7 @@ export function buildLayoutStyles(metrics = getScreenMetrics()) {
           align_h: align.CENTER_H,
           align_v: align.TOP,
           text_style: text_style.WRAP,
-          text: '1. Leia o QR e instale o ClickCam\n2. Abra no cel. e libere a câmera\n3. Volte aqui e toque em FOTO'
+          text: getText('help_manual_round')
         },
         closeBtn: {
           x: Math.floor((width - r(width * 0.54)) / 2),
@@ -178,7 +179,7 @@ export function buildLayoutStyles(metrics = getScreenMetrics()) {
           press_color: COLORS.primaryPress,
           color: COLORS.textPrimary,
           text_size: r(width * 0.042),
-          text: 'Fechar e Testar'
+          text: getText('help_close')
         }
       }
     }
@@ -224,7 +225,7 @@ export function buildLayoutStyles(metrics = getScreenMetrics()) {
       press_color: 0x2c2c2e,
       color: COLORS.statusConnecting,
       text_size: rf(20),
-      text: 'Conectando...'
+      text: getText('status_connecting')
     },
     shutterButton: {
       x: Math.floor((width - shutterSize) / 2),
@@ -236,7 +237,7 @@ export function buildLayoutStyles(metrics = getScreenMetrics()) {
       press_color: COLORS.primaryPress,
       color: COLORS.textPrimary,
       text_size: rf(44),
-      text: 'FOTO'
+      text: getText('btn_photo')
     },
     shutterSizes: {
       countdown: rf(80),
@@ -278,7 +279,7 @@ export function buildLayoutStyles(metrics = getScreenMetrics()) {
       press_color: 0x2c2c2e,
       color: COLORS.textSecondary,
       text_size: rf(19),
-      text: 'QR Code e Manual'
+      text: getText('footer_help_square')
     },
     help: {
       title: {
@@ -313,7 +314,7 @@ export function buildLayoutStyles(metrics = getScreenMetrics()) {
         align_h: align.LEFT,
         align_v: align.TOP,
         text_style: text_style.WRAP,
-        text: '1. Leia o QR e instale o ClickCam\n2. Abra no celular e libere a câmera\n3. Volte aqui e toque em FOTO'
+        text: getText('help_manual_square')
       },
       closeBtn: {
         x: rx(45),
@@ -325,7 +326,7 @@ export function buildLayoutStyles(metrics = getScreenMetrics()) {
         press_color: COLORS.primaryPress,
         color: COLORS.textPrimary,
         text_size: rf(21),
-        text: 'Fechar e Testar'
+        text: getText('help_close')
       }
     }
   }

@@ -14,6 +14,7 @@ import {
 } from '@zos/sensor'
 import { setPageBrightTime } from '@zos/display'
 import { LocalStorage } from '@zos/storage'
+import { getText } from '@zos/i18n'
 import {
   COLORS,
   PRESET_VALUES,
@@ -52,7 +53,9 @@ Page(
       this.helpWidgets = []
       this.layout = buildLayoutStyles()
 
-      this.state.footerText = this.layout.isRound ? 'QR / Manual' : 'QR Code e Manual'
+      this.state.footerText = this.layout.isRound
+        ? getText('footer_help_round')
+        : getText('footer_help_square')
       const savedDelay = this.localStorage.getItem(STORAGE_KEY_DELAY, 0)
       this.state.delay = sanitizeDelay(savedDelay)
 
@@ -132,11 +135,15 @@ Page(
     },
 
     defaultFooterText() {
-      return this.layout && this.layout.isRound ? 'QR / Manual' : 'QR Code e Manual'
+      return this.layout && this.layout.isRound
+        ? getText('footer_help_round')
+        : getText('footer_help_square')
     },
 
     offlineFooterText() {
-      return this.layout && this.layout.isRound ? 'Instalar App (QR)' : 'Abrir QR Code e Manual'
+      return this.layout && this.layout.isRound
+        ? getText('footer_install_round')
+        : getText('footer_install_square')
     },
 
     openHelp() {
@@ -157,7 +164,7 @@ Page(
       const H = this.layout.help
       const title = createWidget(widget.TEXT, {
         ...H.title,
-        text: 'Instalar App (v1.4.0)'
+        text: getText('help_title')
       })
 
       const qr = createWidget(widget.QRCODE, {
@@ -246,7 +253,7 @@ Page(
       const total = this.state.delay
       this.state.phase = 'counting'
       this.state.remaining = total
-      this.state.footerText = 'Contando...'
+      this.state.footerText = getText('footer_counting')
 
       try {
         setPageBrightTime({ brightTime: (total + 15) * 1000 })
@@ -275,7 +282,7 @@ Page(
       this.clearCountdownTimer()
       this.state.phase = 'idle'
       this.state.remaining = 0
-      this.state.footerText = 'Cancelado'
+      this.state.footerText = getText('footer_cancelled')
       this.vibrate(VIBRATOR_SCENE_SHORT_LIGHT)
       this.renderUI()
     },
@@ -303,9 +310,9 @@ Page(
             this.state.credits = typeof res.credits === 'number' ? res.credits : null
             this.state.isPro = Boolean(res.isPro)
             if (!ready) {
-              this.state.footerText = 'Permita a câmera no cel.'
+              this.state.footerText = getText('footer_allow_camera')
             } else if (!this.state.isPro && this.state.credits === 0) {
-              this.state.footerText = 'Recarregue no cel.'
+              this.state.footerText = getText('footer_recharge')
             } else {
               this.state.footerText = this.defaultFooterText()
             }
@@ -324,7 +331,7 @@ Page(
 
     triggerShutter() {
       this.state.phase = 'sending'
-      this.state.footerText = 'Disparando...'
+      this.state.footerText = getText('footer_sending')
       this.renderUI()
 
       this.request({
@@ -344,7 +351,7 @@ Page(
               this.state.cameraMode = 'video'
               this.state.recording = true
               this.state.phase = 'idle'
-              this.state.footerText = 'Gravando vídeo...'
+              this.state.footerText = getText('footer_video_recording')
               this.vibrate(VIBRATOR_SCENE_NOTIFICATION)
               this.renderUI()
               return
@@ -353,7 +360,7 @@ Page(
               this.state.cameraMode = 'video'
               this.state.recording = false
               this.state.phase = 'success'
-              this.state.footerText = 'Vídeo salvo!'
+              this.state.footerText = getText('footer_video_saved')
               this.vibrate(VIBRATOR_SCENE_NOTIFICATION)
               this.renderUI()
 
@@ -366,7 +373,7 @@ Page(
             }
 
             this.state.phase = 'success'
-            this.state.footerText = 'Foto disparada!'
+            this.state.footerText = getText('footer_photo_done')
             this.vibrate(VIBRATOR_SCENE_NOTIFICATION)
             this.renderUI()
 
@@ -384,10 +391,10 @@ Page(
             this.state.phoneStatus = 'ready'
             this.state.credits = 0
             this.state.isPro = false
-            this.state.footerText = 'Recarregue no cel.'
+            this.state.footerText = getText('footer_recharge')
           } else if (errCode === 'camera_not_ready' || errCode === 'accessibility_off') {
             this.state.phoneStatus = 'camera_not_ready'
-            this.state.footerText = 'Permita a câmera no cel.'
+            this.state.footerText = getText('footer_allow_camera')
           } else {
             this.state.phoneStatus = 'offline'
             this.state.footerText = this.offlineFooterText()
@@ -406,28 +413,28 @@ Page(
 
     renderStatusBadge() {
       if (!this.statusBadge) return
-      let text = 'Conectando...'
+      let text = getText('status_connecting')
       let color = COLORS.statusConnecting
 
       if (this.state.phoneStatus === 'ready') {
         if (this.state.isPro) {
-          text = 'Pro ∞'
+          text = getText('status_pro')
           color = COLORS.statusOk
         } else if (this.state.credits === 0) {
-          text = '0 créditos'
+          text = getText('status_no_credits')
           color = COLORS.statusOffline
         } else if (typeof this.state.credits === 'number') {
-          text = `Pronto (${this.state.credits})`
+          text = `${getText('status_ready')} (${this.state.credits})`
           color = COLORS.statusOk
         } else {
-          text = 'Pronto'
+          text = getText('status_ready')
           color = COLORS.statusOk
         }
       } else if (this.state.phoneStatus === 'camera_not_ready') {
-        text = 'Sem Câmera'
+        text = getText('status_no_camera')
         color = COLORS.statusOffline
       } else if (this.state.phoneStatus === 'offline') {
-        text = 'Instalar ?'
+        text = getText('status_install')
         color = COLORS.statusOffline
       }
 
@@ -468,13 +475,14 @@ Page(
         } else if (this.state.cameraMode === 'video') {
           if (this.state.recording) {
             this.shutterBtn.setProperty(prop.MORE, {
-              text: 'PARAR',
+              text: getText('btn_stop'),
               text_size: sizes.compact,
               normal_color: COLORS.countdown,
               press_color: COLORS.countdownPress
             })
           } else {
-            const btnText = this.state.delay === 0 ? 'REC' : `REC\n${this.state.delay}s`
+            const recLbl = getText('btn_rec')
+            const btnText = this.state.delay === 0 ? recLbl : `${recLbl}\n${this.state.delay}s`
             this.shutterBtn.setProperty(prop.MORE, {
               text: btnText,
               text_size: this.state.delay === 0 ? sizes.normal : sizes.compact,
@@ -483,7 +491,8 @@ Page(
             })
           }
         } else {
-          const btnText = this.state.delay === 0 ? 'FOTO' : `FOTO\n${this.state.delay}s`
+          const photoLbl = getText('btn_photo')
+          const btnText = this.state.delay === 0 ? photoLbl : `${photoLbl}\n${this.state.delay}s`
           this.shutterBtn.setProperty(prop.MORE, {
             text: btnText,
             text_size: this.state.delay === 0 ? sizes.normal : sizes.compact,
@@ -496,7 +505,7 @@ Page(
       if (this.cancelHint) {
         this.cancelHint.setProperty(
           prop.TEXT,
-          this.state.phase === 'counting' ? 'Toque para cancelar' : ''
+          this.state.phase === 'counting' ? getText('cancel_hint') : ''
         )
       }
 

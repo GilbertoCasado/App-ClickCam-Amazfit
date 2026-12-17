@@ -79,7 +79,7 @@ class LocalHttpServerTest {
         assertEquals(200, pingConn.responseCode)
         val pingBody = pingConn.inputStream.bufferedReader().readText()
         assertTrue(pingBody.contains(""""ok":true"""))
-        assertTrue(pingBody.contains(""""version":"1.4.0""""))
+        assertTrue(pingBody.contains(""""version":"1.5.0""""))
         assertTrue(pingBody.contains(""""cameraReady":true"""))
         assertTrue(pingBody.contains(""""mode":"photo""""))
         assertTrue(pingBody.contains(""""recording":false"""))

@@ -142,7 +142,7 @@ class LocalHttpServer(
                 HttpResponsePayload(
                     200,
                     "OK",
-                    """{"ok":true,"service":"clickcam","version":"1.4.0","cameraReady":$ready,"accessibilityEnabled":$ready,"lens":"$lens","flash":"$flash","mode":"$mode","recording":$recording,"credits":$credits,"isPro":$pro}"""
+                    """{"ok":true,"service":"clickcam","version":"1.5.0","cameraReady":$ready,"accessibilityEnabled":$ready,"lens":"$lens","flash":"$flash","mode":"$mode","recording":$recording,"credits":$credits,"isPro":$pro}"""
                 )
             }
 

@@ -62,7 +62,33 @@ Use os textos e respostas abaixo para preencher o painel do Google Play Console 
   2. Open ClickCam on your Android phone and grant Camera permission (plus Microphone for video audio).
   3. Open ClickCam on your watch, pick a timer, and tap the shutter button.
 
-  Optional one-time purchase available to remove ads permanently.
+  Optional one-time purchase available for unlimited captures and an ad-free experience.
+  ```
+
+---
+
+## 3B. Ficha de la tienda (Español — `es-419` / `es-ES`)
+- **Nombre de la aplicación (máx. 30 caracteres):**
+  `ClickCam - Cámara Amazfit` *(25 caracteres)*
+- **Descripción breve (máx. 80 caracteres):**
+  `Disparador remoto de fotos y videos para móvil controlado por Amazfit.` *(70 caracteres)*
+- **Descripción completa:**
+  ```text
+  ClickCam convierte tu reloj inteligente Amazfit en un disparador remoto inalámbrico para la cámara de tu teléfono Android — ideal para selfies, fotos en grupo, trípodes y grabaciones de video a distancia.
+
+  Funciones principales:
+  • Disparo instantáneo (0s) o temporizador rápido (3s, 5s, 10s) directamente desde tu muñeca
+  • Captura de fotos y grabación de video (REC / PARAR) con vibración de respuesta en el reloj
+  • Visor nativo basado en CameraX con enfoque táctil, control de exposición (EV), modos de flash, cuadrícula 3x3 y zoom (0.6x / 1x / 2x)
+  • Corrección automática de orientación por acelerómetro y guardado directo en tu Galería principal (DCIM/Camera)
+  • Comunicación local segura entre la app Zepp de tu teléfono y ClickCam
+
+  Cómo usar:
+  1. Instala también la mini-app ClickCam en tu reloj desde la Zepp App Store.
+  2. Abre ClickCam en tu móvil Android y concede el permiso de Cámara (y Micrófono para video con audio).
+  3. Abre ClickCam en tu reloj, elige el temporizador y toca el botón de disparo.
+
+  Compra única opcional disponible para uso ilimitado y sin anuncios.
   ```
 
 ---

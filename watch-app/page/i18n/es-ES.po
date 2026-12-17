@@ -1,0 +1,77 @@
+msgid "status_connecting"
+msgstr "Conectando..."
+
+msgid "status_ready"
+msgstr "Listo"
+
+msgid "status_pro"
+msgstr "Pro ∞"
+
+msgid "status_no_credits"
+msgstr "0 créditos"
+
+msgid "status_no_camera"
+msgstr "Sin Cámara"
+
+msgid "status_install"
+msgstr "Instalar ?"
+
+msgid "btn_photo"
+msgstr "FOTO"
+
+msgid "btn_rec"
+msgstr "REC"
+
+msgid "btn_stop"
+msgstr "PARAR"
+
+msgid "cancel_hint"
+msgstr "Toca para cancelar"
+
+msgid "footer_help_round"
+msgstr "QR / Guía"
+
+msgid "footer_help_square"
+msgstr "Código QR y Guía"
+
+msgid "footer_install_round"
+msgstr "Instalar App (QR)"
+
+msgid "footer_install_square"
+msgstr "Abrir QR y Guía"
+
+msgid "footer_counting"
+msgstr "Contando..."
+
+msgid "footer_cancelled"
+msgstr "Cancelado"
+
+msgid "footer_sending"
+msgstr "Disparando..."
+
+msgid "footer_photo_done"
+msgstr "¡Foto tomada!"
+
+msgid "footer_video_recording"
+msgstr "Grabando video..."
+
+msgid "footer_video_saved"
+msgstr "¡Video guardado!"
+
+msgid "footer_allow_camera"
+msgstr "Permite la cámara"
+
+msgid "footer_recharge"
+msgstr "Recarga en el móvil"
+
+msgid "help_title"
+msgstr "Instalar App (v1.5.0)"
+
+msgid "help_manual_round"
+msgstr "1. Escanea el QR e instala ClickCam\n2. Abre en el móvil y da permisos\n3. Vuelve aquí y toca en FOTO"
+
+msgid "help_manual_square"
+msgstr "1. Escanea el QR e instala ClickCam\n2. Abre en el móvil y activa la cámara\n3. Vuelve aquí y toca en FOTO"
+
+msgid "help_close"
+msgstr "Cerrar y Probar"
